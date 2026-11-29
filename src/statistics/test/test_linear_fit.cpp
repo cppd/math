@@ -29,6 +29,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <random>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace ns::statistics::test
@@ -110,8 +111,8 @@ struct LineData final
         T stddev;
         std::vector<numerical::Vector<2, T>> points;
         std::vector<numerical::Vector<2, T>> outliers;
-        std::vector<numerical::Vector<2, T>> filtered_medians;
-        std::vector<numerical::Vector<2, T>> filtered_theil_sen;
+        std::vector<numerical::Vector<2, T>> medians;
+        std::vector<numerical::Vector<2, T>> theil_sen;
 };
 
 template <typename T>
@@ -138,18 +139,17 @@ LineData<T> create_line_data(PCG& engine)
         const std::vector<numerical::Vector<2, T>> outliers =
                 add_outliers(points, etalon_f, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
 
-        const std::vector<numerical::Vector<2, T>> filtered_medians = linear_fit::filter_points_medians(outliers, gate);
+        const std::vector<numerical::Vector<2, T>> medians = linear_fit::filter_points_medians(outliers, gate);
 
-        const std::vector<numerical::Vector<2, T>> filtered_theil_sen =
-                linear_fit::filter_points_theil_sen(outliers, gate);
+        const std::vector<numerical::Vector<2, T>> theil_sen = linear_fit::filter_points_theil_sen(outliers, gate);
 
         return {
                 .etalon_f = etalon_f,
                 .stddev = stddev,
                 .points = points,
                 .outliers = outliers,
-                .filtered_medians = filtered_medians,
-                .filtered_theil_sen = filtered_theil_sen,
+                .medians = medians,
+                .theil_sen = theil_sen,
         };
 }
 
@@ -161,8 +161,8 @@ struct PiecewiseData final
         std::vector<T> breakpoints;
         std::vector<numerical::Vector<2, T>> points;
         std::vector<numerical::Vector<2, T>> outliers;
-        std::vector<numerical::Vector<2, T>> filtered_medians;
-        std::vector<numerical::Vector<2, T>> filtered_theil_sen;
+        std::vector<numerical::Vector<2, T>> medians;
+        std::vector<numerical::Vector<2, T>> theil_sen;
 };
 
 template <typename T>
@@ -196,10 +196,10 @@ PiecewiseData<T> create_piecewise_data(PCG& engine)
         const std::vector<numerical::Vector<2, T>> outliers =
                 add_outliers(points, etalon_f, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
 
-        const std::vector<numerical::Vector<2, T>> filtered_medians =
+        const std::vector<numerical::Vector<2, T>> medians =
                 linear_fit::filter_points_medians(outliers, breakpoints, gate);
 
-        const std::vector<numerical::Vector<2, T>> filtered_theil_sen =
+        const std::vector<numerical::Vector<2, T>> theil_sen =
                 linear_fit::filter_points_theil_sen(outliers, breakpoints, gate);
 
         return {
@@ -208,8 +208,8 @@ PiecewiseData<T> create_piecewise_data(PCG& engine)
                 .breakpoints = breakpoints,
                 .points = points,
                 .outliers = outliers,
-                .filtered_medians = filtered_medians,
-                .filtered_theil_sen = filtered_theil_sen,
+                .medians = medians,
+                .theil_sen = theil_sen,
         };
 }
 
@@ -280,115 +280,188 @@ std::vector<numerical::Vector<2, T>> add_outliers(
 }
 
 template <typename T, typename F>
-void check_function(
-        const std::string_view name,
-        const std::vector<numerical::Vector<2, T>>& points,
-        const F& f,
-        const F& etalon_f,
-        const T stddev,
-        const T max_error)
+T compute_distance(const std::vector<numerical::Vector<2, T>>& points, const F& f, const F& etalon_f, const T stddev)
 {
         const T rmse = compute_rmse(points, etalon_f, f);
-        const T max_rmse = stddev * max_error;
-
-        if (!(rmse <= max_rmse))
-        {
-                error(std::string(name) + ": " + to_string(rmse) + " is not less than " + to_string(max_rmse));
-        }
+        return rmse / stddev;
 }
 
 template <typename T>
-void linear_fit_qr(
-        const std::string_view name,
-        const std::vector<numerical::Vector<2, T>>& points,
-        const LineFunction<T>& etalon_f,
-        const T stddev,
-        const T max_error)
+T qr(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& etalon_f, const T stddev)
 {
         const linear_fit::Line line = linear_fit::linear_fit_qr(points);
         const LineFunction f(line);
-        check_function(name, points, f, etalon_f, stddev, max_error);
+        return compute_distance(points, f, etalon_f, stddev);
 }
 
 template <typename T>
-void linear_fit_theil_sen(
-        const std::string_view name,
-        const std::vector<numerical::Vector<2, T>>& points,
-        const LineFunction<T>& etalon_f,
-        const T stddev,
-        const T max_error)
+T theil_sen(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& etalon_f, const T stddev)
 {
         const linear_fit::Line line = linear_fit::linear_fit_theil_sen(points);
         const LineFunction f(line);
-        check_function(name, points, f, etalon_f, stddev, max_error);
+        return compute_distance(points, f, etalon_f, stddev);
 }
 
 template <typename T>
-void linear_fit_medians(
-        const std::string_view name,
-        const std::vector<numerical::Vector<2, T>>& points,
-        const LineFunction<T>& etalon_f,
-        const T stddev,
-        const T max_error)
+T medians(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& etalon_f, const T stddev)
 {
         const linear_fit::Line line = linear_fit::linear_fit_medians(points);
         const LineFunction f(line);
-        check_function(name, points, f, etalon_f, stddev, max_error);
+        return compute_distance(points, f, etalon_f, stddev);
 }
 
 template <typename T>
-void linear_fit_qr_piecewise(
-        const std::string_view name,
+T qr_piecewise(
         const std::vector<numerical::Vector<2, T>>& points,
         const PiecewiseFunction<T>& etalon_f,
         const std::vector<T>& breakpoints,
-        const T stddev,
-        const T max_error)
+        const T stddev)
 {
         const std::vector<T> betas_s = linear_fit::linear_fit_qr_piecewise(points, breakpoints);
         const PiecewiseFunction<T> f(breakpoints, betas_s);
-        check_function(name, points, f, etalon_f, stddev, max_error);
+        return compute_distance(points, f, etalon_f, stddev);
+}
+
+enum class Type
+{
+        QR_POINTS,
+        QR_OUTLIERS,
+        QR_MEDIANS,
+        QR_THEIL_SEN,
+        QR_PIECEWISE_POINTS,
+        QR_PIECEWISE_OUTLIERS,
+        QR_PIECEWISE_MEDIANS,
+        QR_PIECEWISE_THEIL_SEN,
+        THEIL_SEN_POINTS,
+        THEIL_SEN_OUTLIERS,
+        THEIL_SEN_MEDIANS,
+        THEIL_SEN_THEIL_SEN,
+        MEDIANS_POINTS,
+        MEDIANS_OUTLIERS,
+        MEDIANS_MEDIANS,
+        MEDIANS_THEIL_SEN,
+};
+
+std::string_view type_to_string(const Type type)
+{
+        switch (type)
+        {
+        case Type::QR_POINTS:
+                return "QR_POINTS";
+        case Type::QR_OUTLIERS:
+                return "QR_OUTLIERS";
+        case Type::QR_MEDIANS:
+                return "QR_MEDIANS";
+        case Type::QR_THEIL_SEN:
+                return "QR_THEIL_SEN";
+        case Type::QR_PIECEWISE_POINTS:
+                return "QR_PIECEWISE_POINTS";
+        case Type::QR_PIECEWISE_OUTLIERS:
+                return "QR_PIECEWISE_OUTLIERS";
+        case Type::QR_PIECEWISE_MEDIANS:
+                return "QR_PIECEWISE_MEDIANS";
+        case Type::QR_PIECEWISE_THEIL_SEN:
+                return "QR_PIECEWISE_THEIL_SEN";
+        case Type::THEIL_SEN_POINTS:
+                return "THEIL_SEN_POINTS";
+        case Type::THEIL_SEN_OUTLIERS:
+                return "THEIL_SEN_OUTLIERS";
+        case Type::THEIL_SEN_MEDIANS:
+                return "THEIL_SEN_MEDIANS";
+        case Type::THEIL_SEN_THEIL_SEN:
+                return "THEIL_SEN_THEIL_SEN";
+        case Type::MEDIANS_POINTS:
+                return "MEDIANS_POINTS";
+        case Type::MEDIANS_OUTLIERS:
+                return "MEDIANS_OUTLIERS";
+        case Type::MEDIANS_MEDIANS:
+                return "MEDIANS_MEDIANS";
+        case Type::MEDIANS_THEIL_SEN:
+                return "MEDIANS_THEIL_SEN";
+        }
+        error("Unknown compute type");
 }
 
 template <typename T>
-void test_line(PCG& engine)
+void check(const Type type, const T max_distance, const T distance)
+{
+        if (distance <= max_distance)
+        {
+                return;
+        }
+
+        error(std::string(type_to_string(type)) + ": " + to_string(distance) + " is not less than "
+              + to_string(max_distance));
+}
+
+template <typename T>
+void test_line(std::unordered_map<Type, T>& map, PCG& engine)
 {
         const LineData<T> ld = create_line_data<T>(engine);
 
-        linear_fit_qr<T>("qr points", ld.points, ld.etalon_f, ld.stddev, 4.4);
-        linear_fit_qr<T>("qr outliers", ld.outliers, ld.etalon_f, ld.stddev, 420.0);
-        linear_fit_qr<T>("qr filtered medians", ld.filtered_medians, ld.etalon_f, ld.stddev, 4.4);
-        linear_fit_qr<T>("qr filtered theil sen", ld.filtered_theil_sen, ld.etalon_f, ld.stddev, 4.4);
+        map[Type::QR_POINTS] = qr<T>(ld.points, ld.etalon_f, ld.stddev);
+        map[Type::QR_OUTLIERS] = qr<T>(ld.outliers, ld.etalon_f, ld.stddev);
+        map[Type::QR_MEDIANS] = qr<T>(ld.medians, ld.etalon_f, ld.stddev);
+        map[Type::QR_THEIL_SEN] = qr<T>(ld.theil_sen, ld.etalon_f, ld.stddev);
 
-        linear_fit_theil_sen<T>("theil sen points", ld.points, ld.etalon_f, ld.stddev, 4.7);
-        linear_fit_theil_sen<T>("theil sen outliers", ld.outliers, ld.etalon_f, ld.stddev, 17.0);
-        linear_fit_theil_sen<T>("theil sen filtered medians", ld.filtered_medians, ld.etalon_f, ld.stddev, 4.6);
-        linear_fit_theil_sen<T>("theil sen filtered theil sen", ld.filtered_theil_sen, ld.etalon_f, ld.stddev, 4.6);
+        map[Type::THEIL_SEN_POINTS] = theil_sen<T>(ld.points, ld.etalon_f, ld.stddev);
+        map[Type::THEIL_SEN_OUTLIERS] = theil_sen<T>(ld.outliers, ld.etalon_f, ld.stddev);
+        map[Type::THEIL_SEN_MEDIANS] = theil_sen<T>(ld.medians, ld.etalon_f, ld.stddev);
+        map[Type::THEIL_SEN_THEIL_SEN] = theil_sen<T>(ld.theil_sen, ld.etalon_f, ld.stddev);
 
-        linear_fit_medians<T>("medians points", ld.points, ld.etalon_f, ld.stddev, 4.8);
-        linear_fit_medians<T>("medians outliers", ld.outliers, ld.etalon_f, ld.stddev, 17.0);
-        linear_fit_medians<T>("medians filtered medians", ld.filtered_medians, ld.etalon_f, ld.stddev, 5.0);
-        linear_fit_medians<T>("medians filtered theil sen", ld.filtered_theil_sen, ld.etalon_f, ld.stddev, 5.0);
+        map[Type::MEDIANS_POINTS] = medians<T>(ld.points, ld.etalon_f, ld.stddev);
+        map[Type::MEDIANS_OUTLIERS] = medians<T>(ld.outliers, ld.etalon_f, ld.stddev);
+        map[Type::MEDIANS_MEDIANS] = medians<T>(ld.medians, ld.etalon_f, ld.stddev);
+        map[Type::MEDIANS_THEIL_SEN] = medians<T>(ld.theil_sen, ld.etalon_f, ld.stddev);
 }
 
 template <typename T>
-void test_piecewise(PCG& engine)
+void test_piecewise(std::unordered_map<Type, T>& map, PCG& engine)
 {
         const PiecewiseData<T> pd = create_piecewise_data<T>(engine);
 
-        linear_fit_qr_piecewise<T>("piecewise points", pd.points, pd.etalon_f, pd.breakpoints, pd.stddev, 5.1);
-        linear_fit_qr_piecewise<T>("piecewise outliers", pd.outliers, pd.etalon_f, pd.breakpoints, pd.stddev, 420.0);
-        linear_fit_qr_piecewise<T>(
-                "piecewise filtered medians", pd.filtered_medians, pd.etalon_f, pd.breakpoints, pd.stddev, 5.8);
-        linear_fit_qr_piecewise<T>(
-                "piecewise filtered theil sen", pd.filtered_theil_sen, pd.etalon_f, pd.breakpoints, pd.stddev, 5.8);
+        map[Type::QR_PIECEWISE_POINTS] = qr_piecewise<T>(pd.points, pd.etalon_f, pd.breakpoints, pd.stddev);
+        map[Type::QR_PIECEWISE_OUTLIERS] = qr_piecewise<T>(pd.outliers, pd.etalon_f, pd.breakpoints, pd.stddev);
+        map[Type::QR_PIECEWISE_MEDIANS] = qr_piecewise<T>(pd.medians, pd.etalon_f, pd.breakpoints, pd.stddev);
+        map[Type::QR_PIECEWISE_THEIL_SEN] = qr_piecewise<T>(pd.theil_sen, pd.etalon_f, pd.breakpoints, pd.stddev);
 }
 
 template <typename T>
 void test(PCG& engine)
 {
-        test_line<T>(engine);
-        test_piecewise<T>(engine);
+        const std::unordered_map<Type, T> max_distances{
+                {             Type::QR_POINTS,   4.4},
+                {           Type::QR_OUTLIERS, 420.0},
+                {            Type::QR_MEDIANS,   4.4},
+                {          Type::QR_THEIL_SEN,   4.4},
+                //
+                {      Type::THEIL_SEN_POINTS,   4.7},
+                {    Type::THEIL_SEN_OUTLIERS,  17.0},
+                {     Type::THEIL_SEN_MEDIANS,   4.6},
+                {   Type::THEIL_SEN_THEIL_SEN,   4.6},
+                //
+                {        Type::MEDIANS_POINTS,   4.8},
+                {      Type::MEDIANS_OUTLIERS,  17.0},
+                {       Type::MEDIANS_MEDIANS,   5.0},
+                {     Type::MEDIANS_THEIL_SEN,   5.0},
+                //
+                {   Type::QR_PIECEWISE_POINTS,   5.1},
+                { Type::QR_PIECEWISE_OUTLIERS, 420.0},
+                {  Type::QR_PIECEWISE_MEDIANS,   5.8},
+                {Type::QR_PIECEWISE_THEIL_SEN,   5.8},
+        };
+
+        std::unordered_map<Type, T> distances;
+
+        test_line<T>(distances, engine);
+        test_piecewise<T>(distances, engine);
+
+        for (const auto& [type, max] : max_distances)
+        {
+                const auto iter = distances.find(type);
+                ASSERT(iter != distances.cend());
+                check(type, max, iter->second);
+        }
 }
 
 void test_median()
