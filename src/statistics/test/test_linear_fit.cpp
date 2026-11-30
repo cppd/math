@@ -26,7 +26,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iomanip>
+#include <ios>
+#include <map>
 #include <random>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -36,6 +40,21 @@ namespace ns::statistics::test
 {
 namespace
 {
+template <typename T>
+void max(const T& data, T& max)
+{
+        for (const auto& [key, value] : data)
+        {
+                const auto iter = max.find(key);
+                if (iter == max.cend())
+                {
+                        max.emplace(key, value);
+                        continue;
+                }
+                iter->second = std::max(iter->second, value);
+        }
+}
+
 template <typename T>
 class PiecewiseFunction final
 {
@@ -287,7 +306,7 @@ T compute_distance(const std::vector<numerical::Vector<2, T>>& points, const F& 
 }
 
 template <typename T>
-T qr(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& etalon_f, const T stddev)
+T qr_line(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& etalon_f, const T stddev)
 {
         const linear_fit::Line line = linear_fit::linear_fit_qr(points);
         const LineFunction f(line);
@@ -324,10 +343,10 @@ T qr_piecewise(
 
 enum class Type
 {
-        QR_POINTS,
-        QR_OUTLIERS,
-        QR_MEDIANS,
-        QR_THEIL_SEN,
+        QR_LINE_POINTS,
+        QR_LINE_OUTLIERS,
+        QR_LINE_MEDIANS,
+        QR_LINE_THEIL_SEN,
         QR_PIECEWISE_POINTS,
         QR_PIECEWISE_OUTLIERS,
         QR_PIECEWISE_MEDIANS,
@@ -346,14 +365,14 @@ std::string_view type_to_string(const Type type)
 {
         switch (type)
         {
-        case Type::QR_POINTS:
-                return "QR_POINTS";
-        case Type::QR_OUTLIERS:
-                return "QR_OUTLIERS";
-        case Type::QR_MEDIANS:
-                return "QR_MEDIANS";
-        case Type::QR_THEIL_SEN:
-                return "QR_THEIL_SEN";
+        case Type::QR_LINE_POINTS:
+                return "QR_LINE_POINTS";
+        case Type::QR_LINE_OUTLIERS:
+                return "QR_LINE_OUTLIERS";
+        case Type::QR_LINE_MEDIANS:
+                return "QR_LINE_MEDIANS";
+        case Type::QR_LINE_THEIL_SEN:
+                return "QR_LINE_THEIL_SEN";
         case Type::QR_PIECEWISE_POINTS:
                 return "QR_PIECEWISE_POINTS";
         case Type::QR_PIECEWISE_OUTLIERS:
@@ -395,14 +414,33 @@ void check(const Type type, const T max_distance, const T distance)
 }
 
 template <typename T>
+void write_distances(const std::unordered_map<Type, T>& distances)
+{
+        std::map<std::string_view, T> map;
+        for (const auto& [key, value] : distances)
+        {
+                map[type_to_string(key)] = value;
+        }
+
+        std::ostringstream oss;
+        oss << std::fixed;
+        oss << std::setprecision(1);
+        for (const auto& [key, value] : map)
+        {
+                oss << key << " = " << std::ceil(value * 10) / 10 << '\n';
+        }
+        LOG(oss.str());
+}
+
+template <typename T>
 void test_line(std::unordered_map<Type, T>& map, PCG& engine)
 {
         const LineData<T> ld = create_line_data<T>(engine);
 
-        map[Type::QR_POINTS] = qr<T>(ld.points, ld.etalon_f, ld.stddev);
-        map[Type::QR_OUTLIERS] = qr<T>(ld.outliers, ld.etalon_f, ld.stddev);
-        map[Type::QR_MEDIANS] = qr<T>(ld.medians, ld.etalon_f, ld.stddev);
-        map[Type::QR_THEIL_SEN] = qr<T>(ld.theil_sen, ld.etalon_f, ld.stddev);
+        map[Type::QR_LINE_POINTS] = qr_line<T>(ld.points, ld.etalon_f, ld.stddev);
+        map[Type::QR_LINE_OUTLIERS] = qr_line<T>(ld.outliers, ld.etalon_f, ld.stddev);
+        map[Type::QR_LINE_MEDIANS] = qr_line<T>(ld.medians, ld.etalon_f, ld.stddev);
+        map[Type::QR_LINE_THEIL_SEN] = qr_line<T>(ld.theil_sen, ld.etalon_f, ld.stddev);
 
         map[Type::THEIL_SEN_POINTS] = theil_sen<T>(ld.points, ld.etalon_f, ld.stddev);
         map[Type::THEIL_SEN_OUTLIERS] = theil_sen<T>(ld.outliers, ld.etalon_f, ld.stddev);
@@ -429,11 +467,11 @@ void test_piecewise(std::unordered_map<Type, T>& map, PCG& engine)
 template <typename T>
 void test(PCG& engine)
 {
-        const std::unordered_map<Type, T> max_distances{
-                {             Type::QR_POINTS,   4.4},
-                {           Type::QR_OUTLIERS, 420.0},
-                {            Type::QR_MEDIANS,   4.4},
-                {          Type::QR_THEIL_SEN,   4.4},
+        const std::unordered_map<Type, T> limits{
+                {        Type::QR_LINE_POINTS,   4.4},
+                {      Type::QR_LINE_OUTLIERS, 420.0},
+                {       Type::QR_LINE_MEDIANS,   4.4},
+                {     Type::QR_LINE_THEIL_SEN,   4.4},
                 //
                 {      Type::THEIL_SEN_POINTS,   4.7},
                 {    Type::THEIL_SEN_OUTLIERS,  17.0},
@@ -451,15 +489,22 @@ void test(PCG& engine)
                 {Type::QR_PIECEWISE_THEIL_SEN,   5.8},
         };
 
-        std::unordered_map<Type, T> distances;
+        std::unordered_map<Type, T> max_distances;
 
-        test_line<T>(distances, engine);
-        test_piecewise<T>(distances, engine);
-
-        for (const auto& [type, max] : max_distances)
+        for (int i = 0; i < 1; ++i)
         {
-                const auto iter = distances.find(type);
-                ASSERT(iter != distances.cend());
+                std::unordered_map<Type, T> distances;
+                test_line<T>(distances, engine);
+                test_piecewise<T>(distances, engine);
+                max(distances, max_distances);
+        }
+
+        write_distances(max_distances);
+
+        for (const auto& [type, max] : limits)
+        {
+                const auto iter = max_distances.find(type);
+                ASSERT(iter != max_distances.cend());
                 check(type, max, iter->second);
         }
 }
