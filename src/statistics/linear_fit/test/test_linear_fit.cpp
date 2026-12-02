@@ -15,6 +15,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "type.h"
+
 #include <src/com/error.h>
 #include <src/com/log.h>
 #include <src/com/random/pcg.h>
@@ -26,16 +28,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <iomanip>
-#include <ios>
 #include <random>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
-namespace ns::statistics::test
+namespace ns::statistics::linear_fit::test
 {
 namespace
 {
@@ -134,7 +133,7 @@ struct LineData final
 };
 
 template <typename T>
-LineData<T> create_line_data(PCG& engine)
+LineData<T> create_line_data(const T outlier_probability, PCG& engine)
 {
         const LineFunction<T> etalon_f(engine);
 
@@ -147,7 +146,6 @@ LineData<T> create_line_data(PCG& engine)
         const T stddev = noise_stddev / std::sqrt(data_size);
 
         const T gate = 4;
-        const T outlier_probability = 0.25;
         const T outlier_min = -1;
         const T outlier_max = 10;
 
@@ -184,7 +182,7 @@ struct PiecewiseData final
 };
 
 template <typename T>
-PiecewiseData<T> create_piecewise_data(PCG& engine)
+PiecewiseData<T> create_piecewise_data(const T outlier_probability, PCG& engine)
 {
         const std::size_t data_size = 1'000;
 
@@ -202,7 +200,6 @@ PiecewiseData<T> create_piecewise_data(PCG& engine)
         };
 
         const T gate = 4;
-        const T outlier_probability = 0.25;
         const T outlier_min = -1;
         const T outlier_max = 10;
 
@@ -340,163 +337,29 @@ T qr_piecewise(
         return compute_distance(points, f, etalon_f, stddev);
 }
 
-enum class Type
+template <typename T>
+void check_distances(const std::unordered_map<Type, T>& distances, const std::unordered_map<Type, T>& limits)
 {
-        QR_LINE_POINTS,
-        QR_LINE_OUTLIERS,
-        QR_LINE_MEDIANS,
-        QR_LINE_THEIL_SEN,
-
-        QR_PIECEWISE_POINTS,
-        QR_PIECEWISE_OUTLIERS,
-        QR_PIECEWISE_MEDIANS,
-        QR_PIECEWISE_THEIL_SEN,
-
-        THEIL_SEN_POINTS,
-        THEIL_SEN_OUTLIERS,
-        THEIL_SEN_MEDIANS,
-        THEIL_SEN_THEIL_SEN,
-
-        MEDIANS_POINTS,
-        MEDIANS_OUTLIERS,
-        MEDIANS_MEDIANS,
-        MEDIANS_THEIL_SEN,
-};
-
-std::string_view type_to_string(const Type type)
-{
-        switch (type)
+        for (const auto& [type, max] : limits)
         {
-        case Type::QR_LINE_POINTS:
-                return "QR_LINE_POINTS";
-        case Type::QR_LINE_OUTLIERS:
-                return "QR_LINE_OUTLIERS";
-        case Type::QR_LINE_MEDIANS:
-                return "QR_LINE_MEDIANS";
-        case Type::QR_LINE_THEIL_SEN:
-                return "QR_LINE_THEIL_SEN";
+                const auto iter = distances.find(type);
+                ASSERT(iter != distances.cend());
 
-        case Type::QR_PIECEWISE_POINTS:
-                return "QR_PIECEWISE_POINTS";
-        case Type::QR_PIECEWISE_OUTLIERS:
-                return "QR_PIECEWISE_OUTLIERS";
-        case Type::QR_PIECEWISE_MEDIANS:
-                return "QR_PIECEWISE_MEDIANS";
-        case Type::QR_PIECEWISE_THEIL_SEN:
-                return "QR_PIECEWISE_THEIL_SEN";
+                const T distance = iter->second;
+                if (distance <= max)
+                {
+                        continue;
+                }
 
-        case Type::THEIL_SEN_POINTS:
-                return "THEIL_SEN_POINTS";
-        case Type::THEIL_SEN_OUTLIERS:
-                return "THEIL_SEN_OUTLIERS";
-        case Type::THEIL_SEN_MEDIANS:
-                return "THEIL_SEN_MEDIANS";
-        case Type::THEIL_SEN_THEIL_SEN:
-                return "THEIL_SEN_THEIL_SEN";
-
-        case Type::MEDIANS_POINTS:
-                return "MEDIANS_POINTS";
-        case Type::MEDIANS_OUTLIERS:
-                return "MEDIANS_OUTLIERS";
-        case Type::MEDIANS_MEDIANS:
-                return "MEDIANS_MEDIANS";
-        case Type::MEDIANS_THEIL_SEN:
-                return "MEDIANS_THEIL_SEN";
+                error(std::string(type_to_string(type)) + ": " + to_string(distance) + " is not less than "
+                      + to_string(max));
         }
-        error("Unknown compute type");
 }
 
 template <typename T>
-void check(const Type type, const T max_distance, const T distance)
+void test_line(const T outlier_probability, std::unordered_map<Type, T>& map, PCG& engine)
 {
-        if (distance <= max_distance)
-        {
-                return;
-        }
-
-        error(std::string(type_to_string(type)) + ": " + to_string(distance) + " is not less than "
-              + to_string(max_distance));
-}
-
-template <typename T>
-void write_distances(const std::unordered_map<Type, T>& distances)
-{
-        std::ostringstream oss;
-        oss << std::fixed;
-        oss << std::setprecision(1);
-
-        const auto write = [&](const Type key)
-        {
-                const auto iter = distances.find(key);
-                ASSERT(iter != distances.end());
-                oss << "{Type::" << type_to_string(key) << ", " << std::ceil(iter->second * 10) / 10 << "},\n";
-        };
-
-        const Type t = Type::QR_LINE_POINTS;
-        switch (t)
-        {
-        case Type::QR_LINE_POINTS:
-                write(Type::QR_LINE_POINTS);
-                [[fallthrough]];
-        case Type::QR_LINE_OUTLIERS:
-                write(Type::QR_LINE_OUTLIERS);
-                [[fallthrough]];
-        case Type::QR_LINE_MEDIANS:
-                write(Type::QR_LINE_MEDIANS);
-                [[fallthrough]];
-        case Type::QR_LINE_THEIL_SEN:
-                write(Type::QR_LINE_THEIL_SEN);
-                oss << "//" << '\n';
-                [[fallthrough]];
-
-        case Type::THEIL_SEN_POINTS:
-                write(Type::THEIL_SEN_POINTS);
-                [[fallthrough]];
-        case Type::THEIL_SEN_OUTLIERS:
-                write(Type::THEIL_SEN_OUTLIERS);
-                [[fallthrough]];
-        case Type::THEIL_SEN_MEDIANS:
-                write(Type::THEIL_SEN_MEDIANS);
-                [[fallthrough]];
-        case Type::THEIL_SEN_THEIL_SEN:
-                write(Type::THEIL_SEN_THEIL_SEN);
-                oss << "//" << '\n';
-                [[fallthrough]];
-
-        case Type::MEDIANS_POINTS:
-                write(Type::MEDIANS_POINTS);
-                [[fallthrough]];
-        case Type::MEDIANS_OUTLIERS:
-                write(Type::MEDIANS_OUTLIERS);
-                [[fallthrough]];
-        case Type::MEDIANS_MEDIANS:
-                write(Type::MEDIANS_MEDIANS);
-                [[fallthrough]];
-        case Type::MEDIANS_THEIL_SEN:
-                write(Type::MEDIANS_THEIL_SEN);
-                oss << "//" << '\n';
-                [[fallthrough]];
-
-        case Type::QR_PIECEWISE_POINTS:
-                write(Type::QR_PIECEWISE_POINTS);
-                [[fallthrough]];
-        case Type::QR_PIECEWISE_OUTLIERS:
-                write(Type::QR_PIECEWISE_OUTLIERS);
-                [[fallthrough]];
-        case Type::QR_PIECEWISE_MEDIANS:
-                write(Type::QR_PIECEWISE_MEDIANS);
-                [[fallthrough]];
-        case Type::QR_PIECEWISE_THEIL_SEN:
-                write(Type::QR_PIECEWISE_THEIL_SEN);
-        }
-
-        LOG(oss.str());
-}
-
-template <typename T>
-void test_line(std::unordered_map<Type, T>& map, PCG& engine)
-{
-        const LineData<T> ld = create_line_data<T>(engine);
+        const LineData<T> ld = create_line_data<T>(outlier_probability, engine);
 
         map[Type::QR_LINE_POINTS] = qr_line<T>(ld.points, ld.etalon_f, ld.stddev);
         map[Type::QR_LINE_OUTLIERS] = qr_line<T>(ld.outliers, ld.etalon_f, ld.stddev);
@@ -515,9 +378,9 @@ void test_line(std::unordered_map<Type, T>& map, PCG& engine)
 }
 
 template <typename T>
-void test_piecewise(std::unordered_map<Type, T>& map, PCG& engine)
+void test_piecewise(const T outlier_probability, std::unordered_map<Type, T>& map, PCG& engine)
 {
-        const PiecewiseData<T> pd = create_piecewise_data<T>(engine);
+        const PiecewiseData<T> pd = create_piecewise_data<T>(outlier_probability, engine);
 
         map[Type::QR_PIECEWISE_POINTS] = qr_piecewise<T>(pd.points, pd.etalon_f, pd.breakpoints, pd.stddev);
         map[Type::QR_PIECEWISE_OUTLIERS] = qr_piecewise<T>(pd.outliers, pd.etalon_f, pd.breakpoints, pd.stddev);
@@ -528,6 +391,8 @@ void test_piecewise(std::unordered_map<Type, T>& map, PCG& engine)
 template <typename T>
 void test(PCG& engine)
 {
+        const T outlier_probability = 0.25;
+
         const std::unordered_map<Type, T> limits{
                 {        Type::QR_LINE_POINTS,   4.1},
                 {      Type::QR_LINE_OUTLIERS, 404.2},
@@ -555,19 +420,14 @@ void test(PCG& engine)
         for (int i = 0; i < 1; ++i)
         {
                 std::unordered_map<Type, T> distances;
-                test_line<T>(distances, engine);
-                test_piecewise<T>(distances, engine);
+                test_line<T>(outlier_probability, distances, engine);
+                test_piecewise<T>(outlier_probability, distances, engine);
                 max(distances, max_distances);
         }
 
         write_distances(max_distances);
 
-        for (const auto& [type, max] : limits)
-        {
-                const auto iter = max_distances.find(type);
-                ASSERT(iter != max_distances.cend());
-                check(type, max, iter->second);
-        }
+        check_distances(max_distances, limits);
 }
 
 void test_median()
