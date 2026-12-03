@@ -389,35 +389,11 @@ void test_piecewise(const T outlier_probability, std::unordered_map<Type, T>& ma
 }
 
 template <typename T>
-void test(PCG& engine)
+std::unordered_map<Type, T> test_all(const T outlier_probability, const int iteration_count, PCG& engine)
 {
-        const T outlier_probability = 0.25;
-
-        const std::unordered_map<Type, T> limits{
-                {        Type::QR_LINE_POINTS,   4.1},
-                {      Type::QR_LINE_OUTLIERS, 404.2},
-                {       Type::QR_LINE_MEDIANS,   4.3},
-                {     Type::QR_LINE_THEIL_SEN,   4.3},
-                //
-                {      Type::THEIL_SEN_POINTS,   4.7},
-                {    Type::THEIL_SEN_OUTLIERS,  15.5},
-                {     Type::THEIL_SEN_MEDIANS,   4.6},
-                {   Type::THEIL_SEN_THEIL_SEN,   4.6},
-                //
-                {        Type::MEDIANS_POINTS,   5.0},
-                {      Type::MEDIANS_OUTLIERS,  15.5},
-                {       Type::MEDIANS_MEDIANS,   5.0},
-                {     Type::MEDIANS_THEIL_SEN,   5.0},
-                //
-                {   Type::QR_PIECEWISE_POINTS,   5.3},
-                { Type::QR_PIECEWISE_OUTLIERS, 405.7},
-                {  Type::QR_PIECEWISE_MEDIANS,   5.7},
-                {Type::QR_PIECEWISE_THEIL_SEN,   5.7},
-        };
-
         std::unordered_map<Type, T> max_distances;
 
-        for (int i = 0; i < 1; ++i)
+        for (int i = 0; i < iteration_count; ++i)
         {
                 std::unordered_map<Type, T> distances;
                 test_line<T>(outlier_probability, distances, engine);
@@ -425,9 +401,69 @@ void test(PCG& engine)
                 max(distances, max_distances);
         }
 
-        write_distances(max_distances);
+        return max_distances;
+}
 
-        check_distances(max_distances, limits);
+template <typename T>
+void test(PCG& engine)
+{
+        const int iteration_count = 1;
+
+        const std::unordered_map<T, std::unordered_map<Type, T>> p_limits{
+                {0.25,
+                 {
+                 {Type::QR_LINE_POINTS, 4.1},
+                 {Type::QR_LINE_OUTLIERS, 404.2},
+                 {Type::QR_LINE_MEDIANS, 4.3},
+                 {Type::QR_LINE_THEIL_SEN, 4.3},
+                 //
+                 {Type::THEIL_SEN_POINTS, 4.7},
+                 {Type::THEIL_SEN_OUTLIERS, 15.5},
+                 {Type::THEIL_SEN_MEDIANS, 4.6},
+                 {Type::THEIL_SEN_THEIL_SEN, 4.6},
+                 //
+                 {Type::MEDIANS_POINTS, 5.0},
+                 {Type::MEDIANS_OUTLIERS, 15.5},
+                 {Type::MEDIANS_MEDIANS, 5.0},
+                 {Type::MEDIANS_THEIL_SEN, 5.0},
+                 //
+                 {Type::QR_PIECEWISE_POINTS, 5.3},
+                 {Type::QR_PIECEWISE_OUTLIERS, 405.7},
+                 {Type::QR_PIECEWISE_MEDIANS, 5.7},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 5.7},
+                 }},
+                { 0.4,
+                 {
+                 {Type::QR_LINE_POINTS, 4.2},
+                 {Type::QR_LINE_OUTLIERS, 621.4},
+                 {Type::QR_LINE_MEDIANS, 7.1},
+                 {Type::QR_LINE_THEIL_SEN, 7.1},
+                 //
+                 {Type::THEIL_SEN_POINTS, 4.9},
+                 {Type::THEIL_SEN_OUTLIERS, 29.4},
+                 {Type::THEIL_SEN_MEDIANS, 5.0},
+                 {Type::THEIL_SEN_THEIL_SEN, 4.9},
+                 //
+                 {Type::MEDIANS_POINTS, 5.4},
+                 {Type::MEDIANS_OUTLIERS, 29.3},
+                 {Type::MEDIANS_MEDIANS, 5.4},
+                 {Type::MEDIANS_THEIL_SEN, 5.4},
+                 //
+                 {Type::QR_PIECEWISE_POINTS, 5.0},
+                 {Type::QR_PIECEWISE_OUTLIERS, 627.9},
+                 {Type::QR_PIECEWISE_MEDIANS, 9.7},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 9.7},
+                 }}
+        };
+
+        for (const auto& [outlier_probability, limits] : p_limits)
+        {
+                const std::unordered_map<Type, T> max_distances =
+                        test_all(outlier_probability, iteration_count, engine);
+
+                write_distances(max_distances);
+                check_distances(max_distances, limits);
+        }
 }
 
 void test_median()
