@@ -103,6 +103,8 @@ void write_distances(const std::unordered_map<Type, T>& distances)
         oss << std::fixed;
         oss << std::setprecision(1);
 
+        oss << "{\n";
+
         const auto write = [&](const Type key)
         {
                 const auto iter = distances.find(key);
@@ -167,6 +169,8 @@ void write_distances(const std::unordered_map<Type, T>& distances)
         case Type::QR_PIECEWISE_THEIL_SEN:
                 write(Type::QR_PIECEWISE_THEIL_SEN);
         }
+
+        oss << '}';
 
         LOG(oss.str());
 }
