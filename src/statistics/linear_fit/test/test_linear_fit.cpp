@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "functions.h"
 #include "type.h"
 
 #include <src/com/error.h>
@@ -54,73 +55,58 @@ void max(const T& data, T& max)
         }
 }
 
-template <typename T>
-class PiecewiseFunction final
+template <typename T, typename F>
+std::vector<numerical::Vector<2, T>> line_points(
+        const F& f,
+        const T x_min,
+        const T x_max,
+        const T noise_stddev,
+        const std::size_t count,
+        PCG& engine)
 {
-        std::vector<T> breakpoints_;
-        std::vector<T> betas_;
+        std::uniform_real_distribution<T> x_d(x_min, x_max);
+        std::normal_distribution<T> noise_d(0, noise_stddev);
 
-public:
-        PiecewiseFunction(const std::vector<T>& breakpoints, PCG& engine)
-                : breakpoints_(breakpoints)
+        std::vector<numerical::Vector<2, T>> res;
+        res.reserve(count);
+
+        for (std::size_t i = 0; i < count; ++i)
         {
-                std::uniform_real_distribution<T> beta_d(-10, 10);
-
-                const std::size_t count = breakpoints_.size() + 1;
-                betas_.reserve(count);
-                for (std::size_t i = 0; i < count; ++i)
-                {
-                        betas_.push_back(beta_d(engine));
-                }
-
-                ASSERT(betas_.size() == breakpoints_.size() + 1);
+                const T x = x_d(engine);
+                const T y = f(x) + noise_d(engine);
+                res.push_back({x, y});
         }
 
-        PiecewiseFunction(const std::vector<T>& breakpoints, const std::vector<T>& betas)
-                : breakpoints_(std::move(breakpoints)),
-                  betas_(std::move(betas))
-        {
-                ASSERT(betas_.size() == breakpoints_.size() + 1);
-        }
+        return res;
+}
 
-        [[nodiscard]] T operator()(const T x) const
-        {
-                T res = betas_[0];
-                for (std::size_t b = 0; b < breakpoints_.size(); ++b)
-                {
-                        if (x > breakpoints_[b])
-                        {
-                                res += betas_[b + 1] * (x - breakpoints_[b]);
-                        }
-                }
-                return res;
-        }
-};
-
-template <typename T>
-class LineFunction final
+template <typename T, typename F>
+std::vector<numerical::Vector<2, T>> add_outliers(
+        std::vector<numerical::Vector<2, T>> points,
+        const F& f,
+        const T x_min,
+        const T x_max,
+        const T outlier_probability,
+        const T outlier_min,
+        const T outlier_max,
+        PCG& engine)
 {
-        const linear_fit::Line<T> line_;
+        const std::size_t outlier_count = std::lround(points.size() * outlier_probability / (1 - outlier_probability));
 
-public:
-        explicit LineFunction(const linear_fit::Line<T>& line)
-                : line_(line)
+        std::uniform_real_distribution<T> x_d(x_min, x_max);
+        std::uniform_real_distribution<T> outlier_d(outlier_min, outlier_max);
+
+        for (std::size_t i = 0; i < outlier_count; ++i)
         {
+                const T x = x_d(engine);
+                const T y = f(x) + outlier_d(engine);
+                points.push_back({x, y});
         }
 
-        explicit LineFunction(PCG& engine)
-                : line_{
-                          .intercept = std::uniform_real_distribution<T>(-10, 10)(engine),
-                          .slope = std::uniform_real_distribution<T>(-10, 10)(engine),
-                  }
-        {
-        }
+        std::ranges::shuffle(points, engine);
 
-        [[nodiscard]] T operator()(const T x) const
-        {
-                return line_.intercept + line_.slope * x;
-        }
-};
+        return points;
+}
 
 template <typename T>
 struct LineData final
@@ -236,59 +222,6 @@ T compute_rmse(const std::vector<numerical::Vector<2, T>>& points, const F& f1, 
                 sum += d * d;
         }
         return std::sqrt(sum / points.size());
-}
-
-template <typename T, typename F>
-std::vector<numerical::Vector<2, T>> line_points(
-        const F& f,
-        const T x_min,
-        const T x_max,
-        const T noise_stddev,
-        const std::size_t count,
-        PCG& engine)
-{
-        std::uniform_real_distribution<T> x_d(x_min, x_max);
-        std::normal_distribution<T> noise_d(0, noise_stddev);
-
-        std::vector<numerical::Vector<2, T>> res;
-        res.reserve(count);
-
-        for (std::size_t i = 0; i < count; ++i)
-        {
-                const T x = x_d(engine);
-                const T y = f(x) + noise_d(engine);
-                res.push_back({x, y});
-        }
-
-        return res;
-}
-
-template <typename T, typename F>
-std::vector<numerical::Vector<2, T>> add_outliers(
-        std::vector<numerical::Vector<2, T>> points,
-        const F& f,
-        const T x_min,
-        const T x_max,
-        const T outlier_probability,
-        const T outlier_min,
-        const T outlier_max,
-        PCG& engine)
-{
-        const std::size_t outlier_count = std::lround(points.size() * outlier_probability / (1 - outlier_probability));
-
-        std::uniform_real_distribution<T> x_d(x_min, x_max);
-        std::uniform_real_distribution<T> outlier_d(outlier_min, outlier_max);
-
-        for (std::size_t i = 0; i < outlier_count; ++i)
-        {
-                const T x = x_d(engine);
-                const T y = f(x) + outlier_d(engine);
-                points.push_back({x, y});
-        }
-
-        std::ranges::shuffle(points, engine);
-
-        return points;
 }
 
 template <typename T, typename F>
