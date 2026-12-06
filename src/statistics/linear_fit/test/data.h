@@ -1,0 +1,196 @@
+/*
+Copyright (C) 2017-2026 Topological Manifold
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+#include "functions.h"
+
+#include <src/com/random/pcg.h>
+#include <src/numerical/vector_object.h>
+#include <src/statistics/linear_fit/linear_filter.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <random>
+#include <vector>
+
+namespace ns::statistics::linear_fit::test
+{
+namespace data_implementation
+{
+template <typename T, typename F>
+std::vector<numerical::Vector<2, T>> line_points(
+        const F& f,
+        const T x_min,
+        const T x_max,
+        const T noise_stddev,
+        const std::size_t count,
+        PCG& engine)
+{
+        std::uniform_real_distribution<T> x_d(x_min, x_max);
+        std::normal_distribution<T> noise_d(0, noise_stddev);
+
+        std::vector<numerical::Vector<2, T>> res;
+        res.reserve(count);
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+                const T x = x_d(engine);
+                const T y = f(x) + noise_d(engine);
+                res.push_back({x, y});
+        }
+
+        return res;
+}
+
+template <typename T, typename F>
+std::vector<numerical::Vector<2, T>> add_outliers(
+        std::vector<numerical::Vector<2, T>> points,
+        const F& f,
+        const T x_min,
+        const T x_max,
+        const T outlier_probability,
+        const T outlier_min,
+        const T outlier_max,
+        PCG& engine)
+{
+        const std::size_t outlier_count = std::lround(points.size() * outlier_probability / (1 - outlier_probability));
+
+        std::uniform_real_distribution<T> x_d(x_min, x_max);
+        std::uniform_real_distribution<T> outlier_d(outlier_min, outlier_max);
+
+        for (std::size_t i = 0; i < outlier_count; ++i)
+        {
+                const T x = x_d(engine);
+                const T y = f(x) + outlier_d(engine);
+                points.push_back({x, y});
+        }
+
+        std::ranges::shuffle(points, engine);
+
+        return points;
+}
+}
+
+template <typename T>
+struct LineData final
+{
+        LineFunction<T> etalon_f;
+        T stddev;
+        std::vector<numerical::Vector<2, T>> points;
+        std::vector<numerical::Vector<2, T>> outliers;
+        std::vector<numerical::Vector<2, T>> medians;
+        std::vector<numerical::Vector<2, T>> theil_sen;
+};
+
+template <typename T>
+LineData<T> create_line_data(const std::size_t data_size, const T outlier_probability, PCG& engine)
+{
+        namespace impl = data_implementation;
+
+        const LineFunction<T> etalon_f(engine);
+
+        const T x_min = -100;
+        const T x_max = 100;
+
+        const T noise_stddev = 0.1;
+        const T stddev = noise_stddev / std::sqrt(data_size);
+
+        const T gate = 4;
+        const T outlier_min = -1;
+        const T outlier_max = 10;
+
+        const std::vector<numerical::Vector<2, T>> points =
+                impl::line_points(etalon_f, x_min, x_max, noise_stddev, data_size, engine);
+
+        const std::vector<numerical::Vector<2, T>> outliers = impl::add_outliers(
+                points, etalon_f, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
+
+        const std::vector<numerical::Vector<2, T>> medians = linear_fit::filter_points_medians(outliers, gate);
+
+        const std::vector<numerical::Vector<2, T>> theil_sen = linear_fit::filter_points_theil_sen(outliers, gate);
+
+        return {
+                .etalon_f = etalon_f,
+                .stddev = stddev,
+                .points = points,
+                .outliers = outliers,
+                .medians = medians,
+                .theil_sen = theil_sen,
+        };
+}
+
+template <typename T>
+struct PiecewiseData final
+{
+        PiecewiseFunction<T> etalon_f;
+        T stddev;
+        std::vector<T> breakpoints;
+        std::vector<numerical::Vector<2, T>> points;
+        std::vector<numerical::Vector<2, T>> outliers;
+        std::vector<numerical::Vector<2, T>> medians;
+        std::vector<numerical::Vector<2, T>> theil_sen;
+};
+
+template <typename T>
+PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outlier_probability, PCG& engine)
+{
+        namespace impl = data_implementation;
+
+        const T x_min = -100;
+        const T x_max = 100;
+
+        const T noise_stddev = 0.1;
+        const T stddev = noise_stddev / std::sqrt(data_size);
+
+        const std::vector<T> breakpoints{
+                -100,
+                std::uniform_real_distribution<T>(-51, -49)(engine),
+                std::uniform_real_distribution<T>(-1, 1)(engine),
+                std::uniform_real_distribution<T>(49, 51)(engine),
+        };
+
+        const T gate = 4;
+        const T outlier_min = -1;
+        const T outlier_max = 10;
+
+        const PiecewiseFunction<T> etalon_f(breakpoints, engine);
+
+        const std::vector<numerical::Vector<2, T>> points =
+                impl::line_points(etalon_f, x_min, x_max, noise_stddev, data_size, engine);
+
+        const std::vector<numerical::Vector<2, T>> outliers = impl::add_outliers(
+                points, etalon_f, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
+
+        const std::vector<numerical::Vector<2, T>> medians =
+                linear_fit::filter_points_medians(outliers, breakpoints, gate);
+
+        const std::vector<numerical::Vector<2, T>> theil_sen =
+                linear_fit::filter_points_theil_sen(outliers, breakpoints, gate);
+
+        return {
+                .etalon_f = etalon_f,
+                .stddev = stddev,
+                .breakpoints = breakpoints,
+                .points = points,
+                .outliers = outliers,
+                .medians = medians,
+                .theil_sen = theil_sen,
+        };
+}
+}
