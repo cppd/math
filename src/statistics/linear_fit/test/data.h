@@ -90,7 +90,7 @@ std::vector<numerical::Vector<2, T>> add_outliers(
 template <typename T>
 struct LineData final
 {
-        LineFunction<T> etalon_f;
+        LineFunction<T> f_etalon;
         T stddev;
         std::vector<numerical::Vector<2, T>> points;
         std::vector<numerical::Vector<2, T>> outliers;
@@ -103,7 +103,10 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
 {
         namespace impl = data_implementation;
 
-        const LineFunction<T> etalon_f(engine);
+        const LineFunction<T> f_etalon({
+                .intercept = std::uniform_real_distribution<T>(-10, 10)(engine),
+                .slope = std::uniform_real_distribution<T>(-10, 10)(engine),
+        });
 
         const T x_min = -100;
         const T x_max = 100;
@@ -116,17 +119,17 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
         const T outlier_max = 10;
 
         const std::vector<numerical::Vector<2, T>> points =
-                impl::line_points(etalon_f, x_min, x_max, noise_stddev, data_size, engine);
+                impl::line_points(f_etalon, x_min, x_max, noise_stddev, data_size, engine);
 
         const std::vector<numerical::Vector<2, T>> outliers = impl::add_outliers(
-                points, etalon_f, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
+                points, f_etalon, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
 
         const std::vector<numerical::Vector<2, T>> medians = linear_fit::filter_points_medians(outliers, gate);
 
         const std::vector<numerical::Vector<2, T>> theil_sen = linear_fit::filter_points_theil_sen(outliers, gate);
 
         return {
-                .etalon_f = etalon_f,
+                .f_etalon = f_etalon,
                 .stddev = stddev,
                 .points = points,
                 .outliers = outliers,
@@ -138,7 +141,7 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
 template <typename T>
 struct PiecewiseData final
 {
-        PiecewiseFunction<T> etalon_f;
+        PiecewiseFunction<T> f_etalon;
         T stddev;
         std::vector<T> breakpoints;
         std::vector<numerical::Vector<2, T>> points;
@@ -165,17 +168,30 @@ PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outl
                 std::uniform_real_distribution<T>(49, 51)(engine),
         };
 
+        const std::vector<T> betas = [&]
+        {
+                std::uniform_real_distribution<T> beta_d(-10, 10);
+                const std::size_t count = breakpoints.size() + 1;
+                std::vector<T> result;
+                result.reserve(count);
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                        result.push_back(beta_d(engine));
+                }
+                return result;
+        }();
+
         const T gate = 4;
         const T outlier_min = -1;
         const T outlier_max = 10;
 
-        const PiecewiseFunction<T> etalon_f(breakpoints, engine);
+        const PiecewiseFunction<T> f_etalon(breakpoints, betas);
 
         const std::vector<numerical::Vector<2, T>> points =
-                impl::line_points(etalon_f, x_min, x_max, noise_stddev, data_size, engine);
+                impl::line_points(f_etalon, x_min, x_max, noise_stddev, data_size, engine);
 
         const std::vector<numerical::Vector<2, T>> outliers = impl::add_outliers(
-                points, etalon_f, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
+                points, f_etalon, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
 
         const std::vector<numerical::Vector<2, T>> medians =
                 linear_fit::filter_points_medians(outliers, breakpoints, gate);
@@ -184,7 +200,7 @@ PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outl
                 linear_fit::filter_points_theil_sen(outliers, breakpoints, gate);
 
         return {
-                .etalon_f = etalon_f,
+                .f_etalon = f_etalon,
                 .stddev = stddev,
                 .breakpoints = breakpoints,
                 .points = points,

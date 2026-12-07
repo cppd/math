@@ -35,21 +35,6 @@ class PiecewiseFunction final
         std::vector<T> betas_;
 
 public:
-        PiecewiseFunction(const std::vector<T>& breakpoints, PCG& engine)
-                : breakpoints_(breakpoints)
-        {
-                std::uniform_real_distribution<T> beta_d(-10, 10);
-
-                const std::size_t count = breakpoints_.size() + 1;
-                betas_.reserve(count);
-                for (std::size_t i = 0; i < count; ++i)
-                {
-                        betas_.push_back(beta_d(engine));
-                }
-
-                ASSERT(betas_.size() == breakpoints_.size() + 1);
-        }
-
         PiecewiseFunction(const std::vector<T>& breakpoints, const std::vector<T>& betas)
                 : breakpoints_(std::move(breakpoints)),
                   betas_(std::move(betas))
@@ -79,14 +64,6 @@ class LineFunction final
 public:
         explicit LineFunction(const linear_fit::Line<T>& line)
                 : line_(line)
-        {
-        }
-
-        explicit LineFunction(PCG& engine)
-                : line_{
-                          .intercept = std::uniform_real_distribution<T>(-10, 10)(engine),
-                          .slope = std::uniform_real_distribution<T>(-10, 10)(engine),
-                  }
         {
         }
 
