@@ -108,8 +108,8 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
                 .slope = std::uniform_real_distribution<T>(-10, 10)(engine),
         });
 
-        const T x_min = -100;
-        const T x_max = 100;
+        const T x_min = std::uniform_real_distribution<T>(-100, -99)(engine);
+        const T x_max = std::uniform_real_distribution<T>(99, 100)(engine);
 
         const T noise_stddev = 0.1;
         const T stddev = noise_stddev / std::sqrt(data_size);
@@ -155,14 +155,14 @@ PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outl
 {
         namespace impl = data_implementation;
 
-        const T x_min = -100;
-        const T x_max = 100;
+        const T x_min = std::uniform_real_distribution<T>(-100, -99)(engine);
+        const T x_max = std::uniform_real_distribution<T>(99, 100)(engine);
 
         const T noise_stddev = 0.1;
         const T stddev = noise_stddev / std::sqrt(data_size);
 
         const std::vector<T> breakpoints{
-                -100,
+                x_min,
                 std::uniform_real_distribution<T>(-51, -49)(engine),
                 std::uniform_real_distribution<T>(-1, 1)(engine),
                 std::uniform_real_distribution<T>(49, 51)(engine),
