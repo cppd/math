@@ -101,7 +101,7 @@ void write_distances(const std::unordered_map<Type, T>& distances)
 {
         std::ostringstream oss;
         oss << std::fixed;
-        oss << std::setprecision(1);
+        oss << std::setprecision(2);
 
         oss << "{\n";
 
@@ -109,7 +109,7 @@ void write_distances(const std::unordered_map<Type, T>& distances)
         {
                 const auto iter = distances.find(key);
                 ASSERT(iter != distances.end());
-                oss << "{Type::" << type_to_string(key) << ", " << std::ceil(iter->second * 10) / 10 << "},\n";
+                oss << "{Type::" << type_to_string(key) << ", " << std::ceil(iter->second * 100) / 100 << "},\n";
         };
 
         const Type t = Type::QR_LINE_POINTS;

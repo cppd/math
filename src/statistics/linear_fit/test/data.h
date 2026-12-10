@@ -91,7 +91,6 @@ template <typename T>
 struct LineData final
 {
         LineFunction<T> f_etalon;
-        T stddev;
         std::vector<numerical::Vector<2, T>> points;
         std::vector<numerical::Vector<2, T>> outliers;
         std::vector<numerical::Vector<2, T>> medians;
@@ -111,12 +110,11 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
         const T x_min = std::uniform_real_distribution<T>(-100, -99)(engine);
         const T x_max = std::uniform_real_distribution<T>(99, 100)(engine);
 
-        const T noise_stddev = 0.1;
-        const T stddev = noise_stddev / std::sqrt(data_size);
+        const T noise_stddev = 1;
 
         const T gate = 4;
-        const T outlier_min = -1;
-        const T outlier_max = 10;
+        const T outlier_min = -5;
+        const T outlier_max = 50;
 
         const std::vector<numerical::Vector<2, T>> points =
                 impl::line_points(f_etalon, x_min, x_max, noise_stddev, data_size, engine);
@@ -130,7 +128,6 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
 
         return {
                 .f_etalon = f_etalon,
-                .stddev = stddev,
                 .points = points,
                 .outliers = outliers,
                 .medians = medians,
@@ -142,7 +139,6 @@ template <typename T>
 struct PiecewiseData final
 {
         PiecewiseFunction<T> f_etalon;
-        T stddev;
         std::vector<T> breakpoints;
         std::vector<numerical::Vector<2, T>> points;
         std::vector<numerical::Vector<2, T>> outliers;
@@ -157,9 +153,6 @@ PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outl
 
         const T x_min = std::uniform_real_distribution<T>(-100, -99)(engine);
         const T x_max = std::uniform_real_distribution<T>(99, 100)(engine);
-
-        const T noise_stddev = 0.1;
-        const T stddev = noise_stddev / std::sqrt(data_size);
 
         const std::vector<T> breakpoints{
                 x_min,
@@ -181,9 +174,11 @@ PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outl
                 return result;
         }();
 
+        const T noise_stddev = 1;
+
         const T gate = 4;
-        const T outlier_min = -1;
-        const T outlier_max = 10;
+        const T outlier_min = -5;
+        const T outlier_max = 50;
 
         const PiecewiseFunction<T> f_etalon(breakpoints, betas);
 
@@ -201,7 +196,6 @@ PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outl
 
         return {
                 .f_etalon = f_etalon,
-                .stddev = stddev,
                 .breakpoints = breakpoints,
                 .points = points,
                 .outliers = outliers,

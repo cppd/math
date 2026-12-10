@@ -67,47 +67,39 @@ T compute_rmse(const std::vector<numerical::Vector<2, T>>& points, const F& f1, 
         return std::sqrt(sum / points.size());
 }
 
-template <typename T, typename F>
-T compute_distance(const std::vector<numerical::Vector<2, T>>& points, const F& f, const F& f_etalon, const T stddev)
-{
-        const T rmse = compute_rmse(points, f, f_etalon);
-        return rmse / stddev;
-}
-
 template <typename T>
-T qr_line(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& f_etalon, const T stddev)
+T qr_line(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& f_etalon)
 {
         const linear_fit::Line line = linear_fit::linear_fit_qr(points);
         const LineFunction f(line);
-        return compute_distance(points, f, f_etalon, stddev);
+        return compute_rmse(points, f, f_etalon);
 }
 
 template <typename T>
-T theil_sen(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& f_etalon, const T stddev)
+T theil_sen(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& f_etalon)
 {
         const linear_fit::Line line = linear_fit::linear_fit_theil_sen(points);
         const LineFunction f(line);
-        return compute_distance(points, f, f_etalon, stddev);
+        return compute_rmse(points, f, f_etalon);
 }
 
 template <typename T>
-T medians(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& f_etalon, const T stddev)
+T medians(const std::vector<numerical::Vector<2, T>>& points, const LineFunction<T>& f_etalon)
 {
         const linear_fit::Line line = linear_fit::linear_fit_medians(points);
         const LineFunction f(line);
-        return compute_distance(points, f, f_etalon, stddev);
+        return compute_rmse(points, f, f_etalon);
 }
 
 template <typename T>
 T qr_piecewise(
         const std::vector<numerical::Vector<2, T>>& points,
         const PiecewiseFunction<T>& f_etalon,
-        const std::vector<T>& breakpoints,
-        const T stddev)
+        const std::vector<T>& breakpoints)
 {
         const std::vector<T> betas_s = linear_fit::linear_fit_qr_piecewise(points, breakpoints);
         const PiecewiseFunction<T> f(breakpoints, betas_s);
-        return compute_distance(points, f, f_etalon, stddev);
+        return compute_rmse(points, f, f_etalon);
 }
 
 template <typename T>
@@ -137,20 +129,20 @@ void test_line(const std::size_t data_size, const T outlier_probability, std::un
 {
         const LineData<T> ld = create_line_data<T>(data_size, outlier_probability, engine);
 
-        map[Type::QR_LINE_POINTS] = qr_line<T>(ld.points, ld.f_etalon, ld.stddev);
-        map[Type::QR_LINE_OUTLIERS] = qr_line<T>(ld.outliers, ld.f_etalon, ld.stddev);
-        map[Type::QR_LINE_MEDIANS] = qr_line<T>(ld.medians, ld.f_etalon, ld.stddev);
-        map[Type::QR_LINE_THEIL_SEN] = qr_line<T>(ld.theil_sen, ld.f_etalon, ld.stddev);
+        map[Type::QR_LINE_POINTS] = qr_line<T>(ld.points, ld.f_etalon);
+        map[Type::QR_LINE_OUTLIERS] = qr_line<T>(ld.outliers, ld.f_etalon);
+        map[Type::QR_LINE_MEDIANS] = qr_line<T>(ld.medians, ld.f_etalon);
+        map[Type::QR_LINE_THEIL_SEN] = qr_line<T>(ld.theil_sen, ld.f_etalon);
 
-        map[Type::THEIL_SEN_POINTS] = theil_sen<T>(ld.points, ld.f_etalon, ld.stddev);
-        map[Type::THEIL_SEN_OUTLIERS] = theil_sen<T>(ld.outliers, ld.f_etalon, ld.stddev);
-        map[Type::THEIL_SEN_MEDIANS] = theil_sen<T>(ld.medians, ld.f_etalon, ld.stddev);
-        map[Type::THEIL_SEN_THEIL_SEN] = theil_sen<T>(ld.theil_sen, ld.f_etalon, ld.stddev);
+        map[Type::THEIL_SEN_POINTS] = theil_sen<T>(ld.points, ld.f_etalon);
+        map[Type::THEIL_SEN_OUTLIERS] = theil_sen<T>(ld.outliers, ld.f_etalon);
+        map[Type::THEIL_SEN_MEDIANS] = theil_sen<T>(ld.medians, ld.f_etalon);
+        map[Type::THEIL_SEN_THEIL_SEN] = theil_sen<T>(ld.theil_sen, ld.f_etalon);
 
-        map[Type::MEDIANS_POINTS] = medians<T>(ld.points, ld.f_etalon, ld.stddev);
-        map[Type::MEDIANS_OUTLIERS] = medians<T>(ld.outliers, ld.f_etalon, ld.stddev);
-        map[Type::MEDIANS_MEDIANS] = medians<T>(ld.medians, ld.f_etalon, ld.stddev);
-        map[Type::MEDIANS_THEIL_SEN] = medians<T>(ld.theil_sen, ld.f_etalon, ld.stddev);
+        map[Type::MEDIANS_POINTS] = medians<T>(ld.points, ld.f_etalon);
+        map[Type::MEDIANS_OUTLIERS] = medians<T>(ld.outliers, ld.f_etalon);
+        map[Type::MEDIANS_MEDIANS] = medians<T>(ld.medians, ld.f_etalon);
+        map[Type::MEDIANS_THEIL_SEN] = medians<T>(ld.theil_sen, ld.f_etalon);
 }
 
 template <typename T>
@@ -162,10 +154,10 @@ void test_piecewise(
 {
         const PiecewiseData<T> pd = create_piecewise_data<T>(data_size, outlier_probability, engine);
 
-        map[Type::QR_PIECEWISE_POINTS] = qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints, pd.stddev);
-        map[Type::QR_PIECEWISE_OUTLIERS] = qr_piecewise<T>(pd.outliers, pd.f_etalon, pd.breakpoints, pd.stddev);
-        map[Type::QR_PIECEWISE_MEDIANS] = qr_piecewise<T>(pd.medians, pd.f_etalon, pd.breakpoints, pd.stddev);
-        map[Type::QR_PIECEWISE_THEIL_SEN] = qr_piecewise<T>(pd.theil_sen, pd.f_etalon, pd.breakpoints, pd.stddev);
+        map[Type::QR_PIECEWISE_POINTS] = qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints);
+        map[Type::QR_PIECEWISE_OUTLIERS] = qr_piecewise<T>(pd.outliers, pd.f_etalon, pd.breakpoints);
+        map[Type::QR_PIECEWISE_MEDIANS] = qr_piecewise<T>(pd.medians, pd.f_etalon, pd.breakpoints);
+        map[Type::QR_PIECEWISE_THEIL_SEN] = qr_piecewise<T>(pd.theil_sen, pd.f_etalon, pd.breakpoints);
 }
 
 template <typename T>
@@ -191,53 +183,53 @@ std::unordered_map<Type, T> test_all(
 template <typename T>
 void test(PCG& engine)
 {
-        const std::size_t data_size = 600;
+        const std::size_t data_size = 800;
         const int iteration_count = 1;
 
         const std::vector<std::tuple<T, std::unordered_map<Type, T>>> p_limits{
                 {0.1,
                  {
-                 {Type::QR_LINE_POINTS, 4.6},
-                 {Type::QR_LINE_OUTLIERS, 145.8},
-                 {Type::QR_LINE_MEDIANS, 4.7},
-                 {Type::QR_LINE_THEIL_SEN, 4.7},
+                 {Type::QR_LINE_POINTS, 0.16},
+                 {Type::QR_LINE_OUTLIERS, 2.88},
+                 {Type::QR_LINE_MEDIANS, 0.16},
+                 {Type::QR_LINE_THEIL_SEN, 0.16},
                  //
-                 {Type::THEIL_SEN_POINTS, 6.0},
-                 {Type::THEIL_SEN_OUTLIERS, 8.2},
-                 {Type::THEIL_SEN_MEDIANS, 6.1},
-                 {Type::THEIL_SEN_THEIL_SEN, 6.1},
+                 {Type::THEIL_SEN_POINTS, 0.19},
+                 {Type::THEIL_SEN_OUTLIERS, 0.28},
+                 {Type::THEIL_SEN_MEDIANS, 0.17},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.17},
                  //
-                 {Type::MEDIANS_POINTS, 6.6},
-                 {Type::MEDIANS_OUTLIERS, 8.5},
-                 {Type::MEDIANS_MEDIANS, 6.7},
-                 {Type::MEDIANS_THEIL_SEN, 6.7},
+                 {Type::MEDIANS_POINTS, 0.19},
+                 {Type::MEDIANS_OUTLIERS, 0.29},
+                 {Type::MEDIANS_MEDIANS, 0.19},
+                 {Type::MEDIANS_THEIL_SEN, 0.19},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 5.0},
-                 {Type::QR_PIECEWISE_OUTLIERS, 156.0},
-                 {Type::QR_PIECEWISE_MEDIANS, 5.1},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 5.1},
+                 {Type::QR_PIECEWISE_POINTS, 0.18},
+                 {Type::QR_PIECEWISE_OUTLIERS, 2.99},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.18},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.18},
                  }},
                 {0.4,
                  {
-                 {Type::QR_LINE_POINTS, 4.3},
-                 {Type::QR_LINE_OUTLIERS, 505.4},
-                 {Type::QR_LINE_MEDIANS, 7.2},
-                 {Type::QR_LINE_THEIL_SEN, 7.3},
+                 {Type::QR_LINE_POINTS, 0.15},
+                 {Type::QR_LINE_OUTLIERS, 10.01},
+                 {Type::QR_LINE_MEDIANS, 0.39},
+                 {Type::QR_LINE_THEIL_SEN, 0.39},
                  //
-                 {Type::THEIL_SEN_POINTS, 4.9},
-                 {Type::THEIL_SEN_OUTLIERS, 24.7},
-                 {Type::THEIL_SEN_MEDIANS, 5.0},
-                 {Type::THEIL_SEN_THEIL_SEN, 5.0},
+                 {Type::THEIL_SEN_POINTS, 0.17},
+                 {Type::THEIL_SEN_OUTLIERS, 0.91},
+                 {Type::THEIL_SEN_MEDIANS, 0.25},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.25},
                  //
-                 {Type::MEDIANS_POINTS, 5.5},
-                 {Type::MEDIANS_OUTLIERS, 24.4},
-                 {Type::MEDIANS_MEDIANS, 5.8},
-                 {Type::MEDIANS_THEIL_SEN, 5.6},
+                 {Type::MEDIANS_POINTS, 0.18},
+                 {Type::MEDIANS_OUTLIERS, 0.93},
+                 {Type::MEDIANS_MEDIANS, 0.25},
+                 {Type::MEDIANS_THEIL_SEN, 0.25},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 4.8},
-                 {Type::QR_PIECEWISE_OUTLIERS, 501.3},
-                 {Type::QR_PIECEWISE_MEDIANS, 10.9},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 9.9},
+                 {Type::QR_PIECEWISE_POINTS, 0.18},
+                 {Type::QR_PIECEWISE_OUTLIERS, 10.02},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.51},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.51},
                  }},
         };
 
