@@ -204,10 +204,10 @@ void test(PCG& engine)
                  {Type::MEDIANS_MEDIANS, 0.19},
                  {Type::MEDIANS_THEIL_SEN, 0.19},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 0.18},
-                 {Type::QR_PIECEWISE_OUTLIERS, 2.99},
-                 {Type::QR_PIECEWISE_MEDIANS, 0.18},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.18},
+                 {Type::QR_PIECEWISE_POINTS, 0.49},
+                 {Type::QR_PIECEWISE_OUTLIERS, 3.03},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.49},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.49},
                  }},
                 {0.4,
                  {
@@ -226,10 +226,10 @@ void test(PCG& engine)
                  {Type::MEDIANS_MEDIANS, 0.25},
                  {Type::MEDIANS_THEIL_SEN, 0.25},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 0.18},
-                 {Type::QR_PIECEWISE_OUTLIERS, 10.02},
-                 {Type::QR_PIECEWISE_MEDIANS, 0.51},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.51},
+                 {Type::QR_PIECEWISE_POINTS, 0.48},
+                 {Type::QR_PIECEWISE_OUTLIERS, 10.26},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.67},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.62},
                  }},
         };
 

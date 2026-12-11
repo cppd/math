@@ -154,25 +154,27 @@ PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outl
         const T x_min = std::uniform_real_distribution<T>(-100, -99)(engine);
         const T x_max = std::uniform_real_distribution<T>(99, 100)(engine);
 
-        const std::vector<T> breakpoints{
+        const std::vector<T> breakpoints_etalon{
                 x_min,
                 std::uniform_real_distribution<T>(-51, -49)(engine),
                 std::uniform_real_distribution<T>(-1, 1)(engine),
                 std::uniform_real_distribution<T>(49, 51)(engine),
         };
 
-        const std::vector<T> betas = [&]
-        {
-                std::uniform_real_distribution<T> beta_d(-10, 10);
-                const std::size_t count = breakpoints.size() + 1;
-                std::vector<T> result;
-                result.reserve(count);
-                for (std::size_t i = 0; i < count; ++i)
-                {
-                        result.push_back(beta_d(engine));
-                }
-                return result;
-        }();
+        const std::vector<T> breakpoints_result{
+                x_min,
+                std::uniform_real_distribution<T>(-51, -49)(engine),
+                std::uniform_real_distribution<T>(-1, 1)(engine),
+                std::uniform_real_distribution<T>(49, 51)(engine),
+        };
+
+        const std::vector<T> betas{
+                std::uniform_real_distribution<T>(-10.0, 10.0)(engine),
+                std::uniform_real_distribution<T>(-10.0, 10.0)(engine),
+                std::uniform_real_distribution<T>(-1, 1)(engine),
+                std::uniform_real_distribution<T>(-1, 1)(engine),
+                std::uniform_real_distribution<T>(-1, 1)(engine),
+        };
 
         const T noise_stddev = 1;
 
@@ -180,7 +182,7 @@ PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outl
         const T outlier_min = -5;
         const T outlier_max = 50;
 
-        const PiecewiseFunction<T> f_etalon(breakpoints, betas);
+        const PiecewiseFunction<T> f_etalon(breakpoints_etalon, betas);
 
         const std::vector<numerical::Vector<2, T>> points =
                 impl::line_points(f_etalon, x_min, x_max, noise_stddev, data_size, engine);
@@ -189,14 +191,14 @@ PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outl
                 points, f_etalon, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
 
         const std::vector<numerical::Vector<2, T>> medians =
-                linear_fit::filter_points_medians(outliers, breakpoints, gate);
+                linear_fit::filter_points_medians(outliers, breakpoints_result, gate);
 
         const std::vector<numerical::Vector<2, T>> theil_sen =
-                linear_fit::filter_points_theil_sen(outliers, breakpoints, gate);
+                linear_fit::filter_points_theil_sen(outliers, breakpoints_result, gate);
 
         return {
                 .f_etalon = f_etalon,
-                .breakpoints = breakpoints,
+                .breakpoints = breakpoints_result,
                 .points = points,
                 .outliers = outliers,
                 .medians = medians,
