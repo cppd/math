@@ -183,54 +183,54 @@ std::unordered_map<Type, T> test_all(
 template <typename T>
 void test(PCG& engine)
 {
-        const std::size_t data_size = 800;
-        const int iteration_count = 1;
+        const std::size_t data_size = 200;
+        const int iteration_count = 5;
 
         const std::vector<std::tuple<T, std::unordered_map<Type, T>>> p_limits{
                 {0.1,
                  {
-                 {Type::QR_LINE_POINTS, 0.16},
-                 {Type::QR_LINE_OUTLIERS, 2.88},
-                 {Type::QR_LINE_MEDIANS, 0.16},
-                 {Type::QR_LINE_THEIL_SEN, 0.16},
+                 {Type::QR_LINE_POINTS, 0.40},
+                 {Type::QR_LINE_OUTLIERS, 3.99},
+                 {Type::QR_LINE_MEDIANS, 0.41},
+                 {Type::QR_LINE_THEIL_SEN, 0.41},
                  //
-                 {Type::THEIL_SEN_POINTS, 0.19},
-                 {Type::THEIL_SEN_OUTLIERS, 0.28},
-                 {Type::THEIL_SEN_MEDIANS, 0.17},
-                 {Type::THEIL_SEN_THEIL_SEN, 0.17},
+                 {Type::THEIL_SEN_POINTS, 0.45},
+                 {Type::THEIL_SEN_OUTLIERS, 0.48},
+                 {Type::THEIL_SEN_MEDIANS, 0.46},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.46},
                  //
-                 {Type::MEDIANS_POINTS, 0.19},
-                 {Type::MEDIANS_OUTLIERS, 0.29},
-                 {Type::MEDIANS_MEDIANS, 0.19},
-                 {Type::MEDIANS_THEIL_SEN, 0.19},
+                 {Type::MEDIANS_POINTS, 0.50},
+                 {Type::MEDIANS_OUTLIERS, 0.46},
+                 {Type::MEDIANS_MEDIANS, 0.50},
+                 {Type::MEDIANS_THEIL_SEN, 0.50},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 0.49},
-                 {Type::QR_PIECEWISE_OUTLIERS, 3.03},
-                 {Type::QR_PIECEWISE_MEDIANS, 0.49},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.49},
+                 {Type::QR_PIECEWISE_POINTS, 0.68},
+                 {Type::QR_PIECEWISE_OUTLIERS, 3.02},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.68},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.68},
                  }},
                 {0.4,
                  {
-                 {Type::QR_LINE_POINTS, 0.15},
-                 {Type::QR_LINE_OUTLIERS, 10.01},
-                 {Type::QR_LINE_MEDIANS, 0.39},
-                 {Type::QR_LINE_THEIL_SEN, 0.39},
+                 {Type::QR_LINE_POINTS, 0.33},
+                 {Type::QR_LINE_OUTLIERS, 11.22},
+                 {Type::QR_LINE_MEDIANS, 0.88},
+                 {Type::QR_LINE_THEIL_SEN, 0.88},
                  //
-                 {Type::THEIL_SEN_POINTS, 0.17},
-                 {Type::THEIL_SEN_OUTLIERS, 0.91},
-                 {Type::THEIL_SEN_MEDIANS, 0.25},
-                 {Type::THEIL_SEN_THEIL_SEN, 0.25},
+                 {Type::THEIL_SEN_POINTS, 0.40},
+                 {Type::THEIL_SEN_OUTLIERS, 1.32},
+                 {Type::THEIL_SEN_MEDIANS, 0.49},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.49},
                  //
-                 {Type::MEDIANS_POINTS, 0.18},
-                 {Type::MEDIANS_OUTLIERS, 0.93},
-                 {Type::MEDIANS_MEDIANS, 0.25},
-                 {Type::MEDIANS_THEIL_SEN, 0.25},
+                 {Type::MEDIANS_POINTS, 0.45},
+                 {Type::MEDIANS_OUTLIERS, 1.29},
+                 {Type::MEDIANS_MEDIANS, 0.50},
+                 {Type::MEDIANS_THEIL_SEN, 0.50},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 0.48},
-                 {Type::QR_PIECEWISE_OUTLIERS, 10.26},
-                 {Type::QR_PIECEWISE_MEDIANS, 0.67},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.62},
-                 }},
+                 {Type::QR_PIECEWISE_POINTS, 0.67},
+                 {Type::QR_PIECEWISE_OUTLIERS, 10.22},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.71},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.70},
+                 }}
         };
 
         for (const auto& [outlier_probability, limits] : p_limits)

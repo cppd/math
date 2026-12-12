@@ -104,7 +104,7 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
 
         const LineFunction<T> f_etalon({
                 .intercept = std::uniform_real_distribution<T>(-10, 10)(engine),
-                .slope = std::uniform_real_distribution<T>(-10, 10)(engine),
+                .slope = std::uniform_real_distribution<T>(-2, 2)(engine),
         });
 
         const T x_min = std::uniform_real_distribution<T>(-100, -99)(engine);
@@ -147,34 +147,45 @@ struct PiecewiseData final
 };
 
 template <typename T>
-PiecewiseData<T> create_piecewise_data(const std::size_t data_size, const T outlier_probability, PCG& engine)
+PiecewiseData<T> create_piecewise_data(const std::size_t segment_data_size, const T outlier_probability, PCG& engine)
 {
         namespace impl = data_implementation;
 
-        const T x_min = std::uniform_real_distribution<T>(-100, -99)(engine);
-        const T x_max = std::uniform_real_distribution<T>(99, 100)(engine);
+        using Urd = std::uniform_real_distribution<T>;
+
+        const T x_min = Urd(-100, -99)(engine);
+        const T x_max = Urd(99, 100)(engine);
+
+        const std::size_t data_size = 4 * segment_data_size;
 
         const std::vector<T> breakpoints_etalon{
                 x_min,
-                std::uniform_real_distribution<T>(-51, -49)(engine),
-                std::uniform_real_distribution<T>(-1, 1)(engine),
-                std::uniform_real_distribution<T>(49, 51)(engine),
+                Urd(-51, -49)(engine),
+                Urd(-1, 1)(engine),
+                Urd(49, 51)(engine),
         };
 
         const std::vector<T> breakpoints_result{
                 x_min,
-                std::uniform_real_distribution<T>(-51, -49)(engine),
-                std::uniform_real_distribution<T>(-1, 1)(engine),
-                std::uniform_real_distribution<T>(49, 51)(engine),
+                Urd(-55, -45)(engine),
+                Urd(-5, 5)(engine),
+                Urd(45, 55)(engine),
         };
 
-        const std::vector<T> betas{
-                std::uniform_real_distribution<T>(-10.0, 10.0)(engine),
-                std::uniform_real_distribution<T>(-10.0, 10.0)(engine),
-                std::uniform_real_distribution<T>(-1, 1)(engine),
-                std::uniform_real_distribution<T>(-1, 1)(engine),
-                std::uniform_real_distribution<T>(-1, 1)(engine),
-        };
+        const std::vector<T> betas = [&]
+        {
+                std::vector<T> res;
+                T sum = 0;
+                res.push_back(Urd(-10.0, 10.0)(engine));
+                res.push_back(Urd(-2.0, 2.0)(engine));
+                sum += res.back();
+                res.push_back(Urd(-0.25, 0.25)(engine) * sum);
+                sum += res.back();
+                res.push_back(Urd(-0.25, 0.25)(engine) * sum);
+                sum += res.back();
+                res.push_back(Urd(-0.25, 0.25)(engine) * sum);
+                return res;
+        }();
 
         const T noise_stddev = 1;
 
