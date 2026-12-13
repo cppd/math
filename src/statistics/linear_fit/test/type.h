@@ -33,22 +33,18 @@ namespace ns::statistics::linear_fit::test
 enum class Type
 {
         QR_LINE_POINTS,
-        QR_LINE_OUTLIERS,
         QR_LINE_MEDIANS,
         QR_LINE_THEIL_SEN,
 
         QR_PIECEWISE_POINTS,
-        QR_PIECEWISE_OUTLIERS,
         QR_PIECEWISE_MEDIANS,
         QR_PIECEWISE_THEIL_SEN,
 
         THEIL_SEN_POINTS,
-        THEIL_SEN_OUTLIERS,
         THEIL_SEN_MEDIANS,
         THEIL_SEN_THEIL_SEN,
 
         MEDIANS_POINTS,
-        MEDIANS_OUTLIERS,
         MEDIANS_MEDIANS,
         MEDIANS_THEIL_SEN,
 };
@@ -59,8 +55,6 @@ inline std::string_view type_to_string(const Type type)
         {
         case Type::QR_LINE_POINTS:
                 return "QR_LINE_POINTS";
-        case Type::QR_LINE_OUTLIERS:
-                return "QR_LINE_OUTLIERS";
         case Type::QR_LINE_MEDIANS:
                 return "QR_LINE_MEDIANS";
         case Type::QR_LINE_THEIL_SEN:
@@ -68,8 +62,6 @@ inline std::string_view type_to_string(const Type type)
 
         case Type::QR_PIECEWISE_POINTS:
                 return "QR_PIECEWISE_POINTS";
-        case Type::QR_PIECEWISE_OUTLIERS:
-                return "QR_PIECEWISE_OUTLIERS";
         case Type::QR_PIECEWISE_MEDIANS:
                 return "QR_PIECEWISE_MEDIANS";
         case Type::QR_PIECEWISE_THEIL_SEN:
@@ -77,8 +69,6 @@ inline std::string_view type_to_string(const Type type)
 
         case Type::THEIL_SEN_POINTS:
                 return "THEIL_SEN_POINTS";
-        case Type::THEIL_SEN_OUTLIERS:
-                return "THEIL_SEN_OUTLIERS";
         case Type::THEIL_SEN_MEDIANS:
                 return "THEIL_SEN_MEDIANS";
         case Type::THEIL_SEN_THEIL_SEN:
@@ -86,8 +76,6 @@ inline std::string_view type_to_string(const Type type)
 
         case Type::MEDIANS_POINTS:
                 return "MEDIANS_POINTS";
-        case Type::MEDIANS_OUTLIERS:
-                return "MEDIANS_OUTLIERS";
         case Type::MEDIANS_MEDIANS:
                 return "MEDIANS_MEDIANS";
         case Type::MEDIANS_THEIL_SEN:
@@ -118,9 +106,6 @@ void write_distances(const std::unordered_map<Type, T>& distances)
         case Type::QR_LINE_POINTS:
                 write(Type::QR_LINE_POINTS);
                 [[fallthrough]];
-        case Type::QR_LINE_OUTLIERS:
-                write(Type::QR_LINE_OUTLIERS);
-                [[fallthrough]];
         case Type::QR_LINE_MEDIANS:
                 write(Type::QR_LINE_MEDIANS);
                 [[fallthrough]];
@@ -131,9 +116,6 @@ void write_distances(const std::unordered_map<Type, T>& distances)
 
         case Type::THEIL_SEN_POINTS:
                 write(Type::THEIL_SEN_POINTS);
-                [[fallthrough]];
-        case Type::THEIL_SEN_OUTLIERS:
-                write(Type::THEIL_SEN_OUTLIERS);
                 [[fallthrough]];
         case Type::THEIL_SEN_MEDIANS:
                 write(Type::THEIL_SEN_MEDIANS);
@@ -146,9 +128,6 @@ void write_distances(const std::unordered_map<Type, T>& distances)
         case Type::MEDIANS_POINTS:
                 write(Type::MEDIANS_POINTS);
                 [[fallthrough]];
-        case Type::MEDIANS_OUTLIERS:
-                write(Type::MEDIANS_OUTLIERS);
-                [[fallthrough]];
         case Type::MEDIANS_MEDIANS:
                 write(Type::MEDIANS_MEDIANS);
                 [[fallthrough]];
@@ -159,9 +138,6 @@ void write_distances(const std::unordered_map<Type, T>& distances)
 
         case Type::QR_PIECEWISE_POINTS:
                 write(Type::QR_PIECEWISE_POINTS);
-                [[fallthrough]];
-        case Type::QR_PIECEWISE_OUTLIERS:
-                write(Type::QR_PIECEWISE_OUTLIERS);
                 [[fallthrough]];
         case Type::QR_PIECEWISE_MEDIANS:
                 write(Type::QR_PIECEWISE_MEDIANS);

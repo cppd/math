@@ -125,39 +125,33 @@ void check_distances(
 }
 
 template <typename T>
-void test_line(const std::size_t data_size, const T outlier_probability, std::unordered_map<Type, T>& map, PCG& engine)
+std::unordered_map<Type, T> test_line(const std::size_t data_size, const T outlier_probability, PCG& engine)
 {
+        std::unordered_map<Type, T> res;
+
+        {
+                const PiecewiseData<T> pd = create_piecewise_data<T>(data_size, outlier_probability, engine);
+
+                res[Type::QR_PIECEWISE_POINTS] = qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints);
+                res[Type::QR_PIECEWISE_MEDIANS] = qr_piecewise<T>(pd.medians, pd.f_etalon, pd.breakpoints);
+                res[Type::QR_PIECEWISE_THEIL_SEN] = qr_piecewise<T>(pd.theil_sen, pd.f_etalon, pd.breakpoints);
+        }
+
         const LineData<T> ld = create_line_data<T>(data_size, outlier_probability, engine);
 
-        map[Type::QR_LINE_POINTS] = qr_line<T>(ld.points, ld.f_etalon);
-        map[Type::QR_LINE_OUTLIERS] = qr_line<T>(ld.outliers, ld.f_etalon);
-        map[Type::QR_LINE_MEDIANS] = qr_line<T>(ld.medians, ld.f_etalon);
-        map[Type::QR_LINE_THEIL_SEN] = qr_line<T>(ld.theil_sen, ld.f_etalon);
+        res[Type::QR_LINE_POINTS] = qr_line<T>(ld.points, ld.f_etalon);
+        res[Type::QR_LINE_MEDIANS] = qr_line<T>(ld.medians, ld.f_etalon);
+        res[Type::QR_LINE_THEIL_SEN] = qr_line<T>(ld.theil_sen, ld.f_etalon);
 
-        map[Type::THEIL_SEN_POINTS] = theil_sen<T>(ld.points, ld.f_etalon);
-        map[Type::THEIL_SEN_OUTLIERS] = theil_sen<T>(ld.outliers, ld.f_etalon);
-        map[Type::THEIL_SEN_MEDIANS] = theil_sen<T>(ld.medians, ld.f_etalon);
-        map[Type::THEIL_SEN_THEIL_SEN] = theil_sen<T>(ld.theil_sen, ld.f_etalon);
+        res[Type::THEIL_SEN_POINTS] = theil_sen<T>(ld.points, ld.f_etalon);
+        res[Type::THEIL_SEN_MEDIANS] = theil_sen<T>(ld.medians, ld.f_etalon);
+        res[Type::THEIL_SEN_THEIL_SEN] = theil_sen<T>(ld.theil_sen, ld.f_etalon);
 
-        map[Type::MEDIANS_POINTS] = medians<T>(ld.points, ld.f_etalon);
-        map[Type::MEDIANS_OUTLIERS] = medians<T>(ld.outliers, ld.f_etalon);
-        map[Type::MEDIANS_MEDIANS] = medians<T>(ld.medians, ld.f_etalon);
-        map[Type::MEDIANS_THEIL_SEN] = medians<T>(ld.theil_sen, ld.f_etalon);
-}
+        res[Type::MEDIANS_POINTS] = medians<T>(ld.points, ld.f_etalon);
+        res[Type::MEDIANS_MEDIANS] = medians<T>(ld.medians, ld.f_etalon);
+        res[Type::MEDIANS_THEIL_SEN] = medians<T>(ld.theil_sen, ld.f_etalon);
 
-template <typename T>
-void test_piecewise(
-        const std::size_t data_size,
-        const T outlier_probability,
-        std::unordered_map<Type, T>& map,
-        PCG& engine)
-{
-        const PiecewiseData<T> pd = create_piecewise_data<T>(data_size, outlier_probability, engine);
-
-        map[Type::QR_PIECEWISE_POINTS] = qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints);
-        map[Type::QR_PIECEWISE_OUTLIERS] = qr_piecewise<T>(pd.outliers, pd.f_etalon, pd.breakpoints);
-        map[Type::QR_PIECEWISE_MEDIANS] = qr_piecewise<T>(pd.medians, pd.f_etalon, pd.breakpoints);
-        map[Type::QR_PIECEWISE_THEIL_SEN] = qr_piecewise<T>(pd.theil_sen, pd.f_etalon, pd.breakpoints);
+        return res;
 }
 
 template <typename T>
@@ -171,9 +165,7 @@ std::unordered_map<Type, T> test_all(
 
         for (int i = 0; i < iteration_count; ++i)
         {
-                std::unordered_map<Type, T> distances;
-                test_line<T>(data_size, outlier_probability, distances, engine);
-                test_piecewise<T>(data_size, outlier_probability, distances, engine);
+                const auto distances = test_line<T>(data_size, outlier_probability, engine);
                 max(distances, max_distances);
         }
 
@@ -187,49 +179,59 @@ void test(PCG& engine)
         const int iteration_count = 5;
 
         const std::vector<std::tuple<T, std::unordered_map<Type, T>>> p_limits{
+                {0.0,
+                 {
+                 {Type::QR_LINE_POINTS, 0.35},
+                 {Type::QR_LINE_MEDIANS, 0.35},
+                 {Type::QR_LINE_THEIL_SEN, 0.35},
+                 //
+                 {Type::THEIL_SEN_POINTS, 0.39},
+                 {Type::THEIL_SEN_MEDIANS, 0.39},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.39},
+                 //
+                 {Type::MEDIANS_POINTS, 0.39},
+                 {Type::MEDIANS_MEDIANS, 0.39},
+                 {Type::MEDIANS_THEIL_SEN, 0.39},
+                 //
+                 {Type::QR_PIECEWISE_POINTS, 0.73},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.73},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.73},
+                 }},
                 {0.1,
                  {
-                 {Type::QR_LINE_POINTS, 0.40},
-                 {Type::QR_LINE_OUTLIERS, 3.99},
-                 {Type::QR_LINE_MEDIANS, 0.41},
-                 {Type::QR_LINE_THEIL_SEN, 0.41},
+                 {Type::QR_LINE_POINTS, 4.80},
+                 {Type::QR_LINE_MEDIANS, 0.38},
+                 {Type::QR_LINE_THEIL_SEN, 0.38},
                  //
-                 {Type::THEIL_SEN_POINTS, 0.45},
-                 {Type::THEIL_SEN_OUTLIERS, 0.48},
-                 {Type::THEIL_SEN_MEDIANS, 0.46},
-                 {Type::THEIL_SEN_THEIL_SEN, 0.46},
+                 {Type::THEIL_SEN_POINTS, 0.61},
+                 {Type::THEIL_SEN_MEDIANS, 0.45},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.45},
                  //
-                 {Type::MEDIANS_POINTS, 0.50},
-                 {Type::MEDIANS_OUTLIERS, 0.46},
-                 {Type::MEDIANS_MEDIANS, 0.50},
-                 {Type::MEDIANS_THEIL_SEN, 0.50},
+                 {Type::MEDIANS_POINTS, 0.61},
+                 {Type::MEDIANS_MEDIANS, 0.47},
+                 {Type::MEDIANS_THEIL_SEN, 0.47},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 0.68},
-                 {Type::QR_PIECEWISE_OUTLIERS, 3.02},
-                 {Type::QR_PIECEWISE_MEDIANS, 0.68},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.68},
+                 {Type::QR_PIECEWISE_POINTS, 3.85},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.76},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.76},
                  }},
                 {0.4,
                  {
-                 {Type::QR_LINE_POINTS, 0.33},
-                 {Type::QR_LINE_OUTLIERS, 11.22},
-                 {Type::QR_LINE_MEDIANS, 0.88},
-                 {Type::QR_LINE_THEIL_SEN, 0.88},
+                 {Type::QR_LINE_POINTS, 13.29},
+                 {Type::QR_LINE_MEDIANS, 3.41},
+                 {Type::QR_LINE_THEIL_SEN, 3.41},
                  //
-                 {Type::THEIL_SEN_POINTS, 0.40},
-                 {Type::THEIL_SEN_OUTLIERS, 1.32},
-                 {Type::THEIL_SEN_MEDIANS, 0.49},
-                 {Type::THEIL_SEN_THEIL_SEN, 0.49},
+                 {Type::THEIL_SEN_POINTS, 2.48},
+                 {Type::THEIL_SEN_MEDIANS, 0.80},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.80},
                  //
-                 {Type::MEDIANS_POINTS, 0.45},
-                 {Type::MEDIANS_OUTLIERS, 1.29},
-                 {Type::MEDIANS_MEDIANS, 0.50},
-                 {Type::MEDIANS_THEIL_SEN, 0.50},
+                 {Type::MEDIANS_POINTS, 2.40},
+                 {Type::MEDIANS_MEDIANS, 0.78},
+                 {Type::MEDIANS_THEIL_SEN, 0.78},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 0.67},
-                 {Type::QR_PIECEWISE_OUTLIERS, 10.22},
-                 {Type::QR_PIECEWISE_MEDIANS, 0.71},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.70},
+                 {Type::QR_PIECEWISE_POINTS, 11.15},
+                 {Type::QR_PIECEWISE_MEDIANS, 1.20},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 1.08},
                  }}
         };
 
@@ -242,7 +244,7 @@ void test(PCG& engine)
                 {
                         LOG("\n{" + to_string(outlier_probability, 2) + ",");
                         write_distances(max_distances);
-                        LOG("}");
+                        LOG("},");
                 }
 
                 check_distances(outlier_probability, max_distances, limits);

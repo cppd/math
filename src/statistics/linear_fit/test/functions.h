@@ -18,12 +18,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 #include <src/com/error.h>
-#include <src/com/random/pcg.h>
 #include <src/statistics/linear_fit/linear_fit.h>
 
 #include <algorithm>
 #include <cstddef>
-#include <random>
 #include <vector>
 
 namespace ns::statistics::linear_fit::test

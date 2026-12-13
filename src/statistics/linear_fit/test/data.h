@@ -23,8 +23,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <src/numerical/vector_object.h>
 #include <src/statistics/linear_fit/linear_filter.h>
 
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <random>
 #include <vector>
@@ -40,50 +38,25 @@ std::vector<numerical::Vector<2, T>> line_points(
         const T x_max,
         const T noise_stddev,
         const std::size_t count,
-        PCG& engine)
-{
-        std::uniform_real_distribution<T> x_d(x_min, x_max);
-        std::normal_distribution<T> noise_d(0, noise_stddev);
-
-        std::vector<numerical::Vector<2, T>> res;
-        res.reserve(count);
-
-        for (std::size_t i = 0; i < count; ++i)
-        {
-                const T x = x_d(engine);
-                const T y = f(x) + noise_d(engine);
-                res.push_back({x, y});
-        }
-
-        return res;
-}
-
-template <typename T, typename F>
-std::vector<numerical::Vector<2, T>> add_outliers(
-        std::vector<numerical::Vector<2, T>> points,
-        const F& f,
-        const T x_min,
-        const T x_max,
         const T outlier_probability,
         const T outlier_min,
         const T outlier_max,
         PCG& engine)
 {
-        const std::size_t outlier_count = std::lround(points.size() * outlier_probability / (1 - outlier_probability));
-
         std::uniform_real_distribution<T> x_d(x_min, x_max);
+        std::normal_distribution<T> noise_d(0, noise_stddev);
         std::uniform_real_distribution<T> outlier_d(outlier_min, outlier_max);
+        std::bernoulli_distribution outlier_p(outlier_probability);
 
-        for (std::size_t i = 0; i < outlier_count; ++i)
+        std::vector<numerical::Vector<2, T>> res;
+        res.reserve(count);
+        for (std::size_t i = 0; i < count; ++i)
         {
                 const T x = x_d(engine);
-                const T y = f(x) + outlier_d(engine);
-                points.push_back({x, y});
+                const T y = f(x) + (outlier_p(engine) ? outlier_d(engine) : noise_d(engine));
+                res.push_back({x, y});
         }
-
-        std::ranges::shuffle(points, engine);
-
-        return points;
+        return res;
 }
 }
 
@@ -92,7 +65,6 @@ struct LineData final
 {
         LineFunction<T> f_etalon;
         std::vector<numerical::Vector<2, T>> points;
-        std::vector<numerical::Vector<2, T>> outliers;
         std::vector<numerical::Vector<2, T>> medians;
         std::vector<numerical::Vector<2, T>> theil_sen;
 };
@@ -116,20 +88,16 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
         const T outlier_min = -5;
         const T outlier_max = 50;
 
-        const std::vector<numerical::Vector<2, T>> points =
-                impl::line_points(f_etalon, x_min, x_max, noise_stddev, data_size, engine);
+        const std::vector<numerical::Vector<2, T>> points = impl::line_points(
+                f_etalon, x_min, x_max, noise_stddev, data_size, outlier_probability, outlier_min, outlier_max, engine);
 
-        const std::vector<numerical::Vector<2, T>> outliers = impl::add_outliers(
-                points, f_etalon, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
+        const std::vector<numerical::Vector<2, T>> medians = linear_fit::filter_points_medians(points, gate);
 
-        const std::vector<numerical::Vector<2, T>> medians = linear_fit::filter_points_medians(outliers, gate);
-
-        const std::vector<numerical::Vector<2, T>> theil_sen = linear_fit::filter_points_theil_sen(outliers, gate);
+        const std::vector<numerical::Vector<2, T>> theil_sen = linear_fit::filter_points_theil_sen(points, gate);
 
         return {
                 .f_etalon = f_etalon,
                 .points = points,
-                .outliers = outliers,
                 .medians = medians,
                 .theil_sen = theil_sen,
         };
@@ -141,7 +109,6 @@ struct PiecewiseData final
         PiecewiseFunction<T> f_etalon;
         std::vector<T> breakpoints;
         std::vector<numerical::Vector<2, T>> points;
-        std::vector<numerical::Vector<2, T>> outliers;
         std::vector<numerical::Vector<2, T>> medians;
         std::vector<numerical::Vector<2, T>> theil_sen;
 };
@@ -195,23 +162,19 @@ PiecewiseData<T> create_piecewise_data(const std::size_t segment_data_size, cons
 
         const PiecewiseFunction<T> f_etalon(breakpoints_etalon, betas);
 
-        const std::vector<numerical::Vector<2, T>> points =
-                impl::line_points(f_etalon, x_min, x_max, noise_stddev, data_size, engine);
-
-        const std::vector<numerical::Vector<2, T>> outliers = impl::add_outliers(
-                points, f_etalon, x_min, x_max, outlier_probability, outlier_min, outlier_max, engine);
+        const std::vector<numerical::Vector<2, T>> points = impl::line_points(
+                f_etalon, x_min, x_max, noise_stddev, data_size, outlier_probability, outlier_min, outlier_max, engine);
 
         const std::vector<numerical::Vector<2, T>> medians =
-                linear_fit::filter_points_medians(outliers, breakpoints_result, gate);
+                linear_fit::filter_points_medians(points, breakpoints_result, gate);
 
         const std::vector<numerical::Vector<2, T>> theil_sen =
-                linear_fit::filter_points_theil_sen(outliers, breakpoints_result, gate);
+                linear_fit::filter_points_theil_sen(points, breakpoints_result, gate);
 
         return {
                 .f_etalon = f_etalon,
                 .breakpoints = breakpoints_result,
                 .points = points,
-                .outliers = outliers,
                 .medians = medians,
                 .theil_sen = theil_sen,
         };
