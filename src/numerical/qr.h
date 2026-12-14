@@ -132,7 +132,7 @@ void householder_reflection(HouseholderReflection<T>& hr)
         const T v0 = v[0];
 
         sigma = norm(v);
-        v[0] = sigma + abs(v0);
+        v[0] = sigma + std::abs(v0);
         beta = v[0] / sigma;
 
         if (v0 < 0)
