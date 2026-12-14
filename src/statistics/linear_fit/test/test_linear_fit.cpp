@@ -181,58 +181,58 @@ void test(PCG& engine)
         const std::vector<std::tuple<T, std::unordered_map<Type, T>>> p_limits{
                 {0.0,
                  {
-                 {Type::QR_LINE_POINTS, 0.35},
-                 {Type::QR_LINE_MEDIANS, 0.35},
-                 {Type::QR_LINE_THEIL_SEN, 0.35},
+                 {Type::QR_LINE_POINTS, 0.34},
+                 {Type::QR_LINE_MEDIANS, 0.34},
+                 {Type::QR_LINE_THEIL_SEN, 0.34},
                  //
-                 {Type::THEIL_SEN_POINTS, 0.39},
-                 {Type::THEIL_SEN_MEDIANS, 0.39},
-                 {Type::THEIL_SEN_THEIL_SEN, 0.39},
+                 {Type::THEIL_SEN_POINTS, 0.42},
+                 {Type::THEIL_SEN_MEDIANS, 0.42},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.42},
                  //
-                 {Type::MEDIANS_POINTS, 0.39},
-                 {Type::MEDIANS_MEDIANS, 0.39},
-                 {Type::MEDIANS_THEIL_SEN, 0.39},
+                 {Type::MEDIANS_POINTS, 0.41},
+                 {Type::MEDIANS_MEDIANS, 0.41},
+                 {Type::MEDIANS_THEIL_SEN, 0.41},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 0.73},
-                 {Type::QR_PIECEWISE_MEDIANS, 0.73},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.73},
+                 {Type::QR_PIECEWISE_POINTS, 0.52},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.52},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.52},
                  }},
-                {0.1,
+                {0.2,
                  {
-                 {Type::QR_LINE_POINTS, 4.80},
+                 {Type::QR_LINE_POINTS, 8.06},
                  {Type::QR_LINE_MEDIANS, 0.38},
                  {Type::QR_LINE_THEIL_SEN, 0.38},
                  //
-                 {Type::THEIL_SEN_POINTS, 0.61},
-                 {Type::THEIL_SEN_MEDIANS, 0.45},
-                 {Type::THEIL_SEN_THEIL_SEN, 0.45},
+                 {Type::THEIL_SEN_POINTS, 0.72},
+                 {Type::THEIL_SEN_MEDIANS, 0.42},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.42},
                  //
-                 {Type::MEDIANS_POINTS, 0.61},
-                 {Type::MEDIANS_MEDIANS, 0.47},
-                 {Type::MEDIANS_THEIL_SEN, 0.47},
+                 {Type::MEDIANS_POINTS, 0.75},
+                 {Type::MEDIANS_MEDIANS, 0.50},
+                 {Type::MEDIANS_THEIL_SEN, 0.49},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 3.85},
-                 {Type::QR_PIECEWISE_MEDIANS, 0.76},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.76},
+                 {Type::QR_PIECEWISE_POINTS, 6.13},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.53},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.53},
                  }},
                 {0.4,
                  {
-                 {Type::QR_LINE_POINTS, 13.29},
-                 {Type::QR_LINE_MEDIANS, 3.41},
-                 {Type::QR_LINE_THEIL_SEN, 3.41},
+                 {Type::QR_LINE_POINTS, 13.31},
+                 {Type::QR_LINE_MEDIANS, 2.62},
+                 {Type::QR_LINE_THEIL_SEN, 2.06},
                  //
-                 {Type::THEIL_SEN_POINTS, 2.48},
-                 {Type::THEIL_SEN_MEDIANS, 0.80},
-                 {Type::THEIL_SEN_THEIL_SEN, 0.80},
+                 {Type::THEIL_SEN_POINTS, 1.99},
+                 {Type::THEIL_SEN_MEDIANS, 0.60},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.60},
                  //
-                 {Type::MEDIANS_POINTS, 2.40},
-                 {Type::MEDIANS_MEDIANS, 0.78},
-                 {Type::MEDIANS_THEIL_SEN, 0.78},
+                 {Type::MEDIANS_POINTS, 2.25},
+                 {Type::MEDIANS_MEDIANS, 0.65},
+                 {Type::MEDIANS_THEIL_SEN, 0.65},
                  //
-                 {Type::QR_PIECEWISE_POINTS, 11.15},
-                 {Type::QR_PIECEWISE_MEDIANS, 1.20},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 1.08},
-                 }}
+                 {Type::QR_PIECEWISE_POINTS, 11.01},
+                 {Type::QR_PIECEWISE_MEDIANS, 1.33},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 1.15},
+                 }},
         };
 
         for (const auto& [outlier_probability, limits] : p_limits)
@@ -242,7 +242,7 @@ void test(PCG& engine)
 
                 if (std::is_same_v<T, double>)
                 {
-                        LOG("\n{" + to_string(outlier_probability, 2) + ",");
+                        LOG("{" + to_string(outlier_probability, 2) + ",");
                         write_distances(max_distances);
                         LOG("},");
                 }

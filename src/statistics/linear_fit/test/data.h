@@ -118,41 +118,44 @@ PiecewiseData<T> create_piecewise_data(const std::size_t segment_data_size, cons
 {
         namespace impl = data_implementation;
 
-        using Urd = std::uniform_real_distribution<T>;
+        using Distribution = std::uniform_real_distribution<T>;
 
-        const T x_min = Urd(-100, -99)(engine);
-        const T x_max = Urd(99, 100)(engine);
-
-        const std::size_t data_size = 4 * segment_data_size;
+        const T x_min = Distribution(-100, -99)(engine);
+        const T x_max = Distribution(99, 100)(engine);
 
         const std::vector<T> breakpoints_etalon{
                 x_min,
-                Urd(-51, -49)(engine),
-                Urd(-1, 1)(engine),
-                Urd(49, 51)(engine),
+                Distribution(-61, -59)(engine),
+                Distribution(-21, -19)(engine),
+                Distribution(19, 21)(engine),
+                Distribution(59, 61)(engine),
         };
+
+        const std::vector<T> betas_etalon = [&]
+        {
+                std::vector<T> res;
+                std::bernoulli_distribution bd(0.5);
+                res.push_back(Distribution(-10.0, 10.0)(engine));
+                res.push_back(Distribution(0.8, 1.2)(engine));
+                if (bd(engine))
+                {
+                        res.back() = -res.back();
+                }
+                for (std::size_t i = 1; i < breakpoints_etalon.size(); ++i)
+                {
+                        res.push_back(Distribution(-0.1, 0.1)(engine));
+                }
+                return res;
+        }();
 
         const std::vector<T> breakpoints_result{
                 x_min,
-                Urd(-55, -45)(engine),
-                Urd(-5, 5)(engine),
-                Urd(45, 55)(engine),
+                Distribution(-51, -49)(engine),
+                Distribution(-1, 1)(engine),
+                Distribution(49, 51)(engine),
         };
 
-        const std::vector<T> betas = [&]
-        {
-                std::vector<T> res;
-                T sum = 0;
-                res.push_back(Urd(-10.0, 10.0)(engine));
-                res.push_back(Urd(-2.0, 2.0)(engine));
-                sum += res.back();
-                res.push_back(Urd(-0.25, 0.25)(engine) * sum);
-                sum += res.back();
-                res.push_back(Urd(-0.25, 0.25)(engine) * sum);
-                sum += res.back();
-                res.push_back(Urd(-0.25, 0.25)(engine) * sum);
-                return res;
-        }();
+        const std::size_t data_size = segment_data_size * breakpoints_result.size();
 
         const T noise_stddev = 1;
 
@@ -160,7 +163,7 @@ PiecewiseData<T> create_piecewise_data(const std::size_t segment_data_size, cons
         const T outlier_min = -5;
         const T outlier_max = 50;
 
-        const PiecewiseFunction<T> f_etalon(breakpoints_etalon, betas);
+        const PiecewiseFunction<T> f_etalon(breakpoints_etalon, betas_etalon);
 
         const std::vector<numerical::Vector<2, T>> points = impl::line_points(
                 f_etalon, x_min, x_max, noise_stddev, data_size, outlier_probability, outlier_min, outlier_max, engine);
