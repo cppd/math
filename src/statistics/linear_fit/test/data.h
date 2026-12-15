@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <src/numerical/vector_object.h>
 #include <src/statistics/linear_fit/linear_filter.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <random>
 #include <vector>
@@ -123,13 +124,19 @@ PiecewiseData<T> create_piecewise_data(const std::size_t segment_data_size, cons
         const T x_min = Distribution(-100, -99)(engine);
         const T x_max = Distribution(99, 100)(engine);
 
-        const std::vector<T> breakpoints_etalon{
-                x_min,
-                Distribution(-61, -59)(engine),
-                Distribution(-21, -19)(engine),
-                Distribution(19, 21)(engine),
-                Distribution(59, 61)(engine),
-        };
+        const std::vector<T> breakpoints_etalon = [&]
+        {
+                std::vector<T> res;
+                res.push_back(x_min);
+                const int count = std::uniform_int_distribution<int>(0, 5)(engine);
+                Distribution d(-98, 98);
+                for (int i = 0; i < count; ++i)
+                {
+                        res.push_back(d(engine));
+                }
+                std::ranges::sort(res);
+                return res;
+        }();
 
         const std::vector<T> betas_etalon = [&]
         {
