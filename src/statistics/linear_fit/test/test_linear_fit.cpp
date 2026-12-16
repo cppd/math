@@ -21,8 +21,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <src/com/error.h>
 #include <src/com/log.h>
+#include <src/com/print.h>
 #include <src/com/random/pcg.h>
 #include <src/numerical/vector_object.h>
+#include <src/progress/progress.h>
 #include <src/statistics/linear_fit/linear_fit.h>
 #include <src/test/test.h>
 
@@ -127,17 +129,9 @@ void check_distances(
 template <typename T>
 std::unordered_map<Type, T> test_line(const std::size_t data_size, const T outlier_probability, PCG& engine)
 {
-        std::unordered_map<Type, T> res;
-
-        {
-                const PiecewiseData<T> pd = create_piecewise_data<T>(data_size, outlier_probability, engine);
-
-                res[Type::QR_PIECEWISE_POINTS] = qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints);
-                res[Type::QR_PIECEWISE_MEDIANS] = qr_piecewise<T>(pd.medians, pd.f_etalon, pd.breakpoints);
-                res[Type::QR_PIECEWISE_THEIL_SEN] = qr_piecewise<T>(pd.theil_sen, pd.f_etalon, pd.breakpoints);
-        }
-
         const LineData<T> ld = create_line_data<T>(data_size, outlier_probability, engine);
+
+        std::unordered_map<Type, T> res;
 
         res[Type::QR_LINE_POINTS] = qr_line<T>(ld.points, ld.f_etalon);
         res[Type::QR_LINE_MEDIANS] = qr_line<T>(ld.medians, ld.f_etalon);
@@ -155,6 +149,20 @@ std::unordered_map<Type, T> test_line(const std::size_t data_size, const T outli
 }
 
 template <typename T>
+std::unordered_map<Type, T> test_piecewise(const std::size_t data_size, const T outlier_probability, PCG& engine)
+{
+        const PiecewiseData<T> pd = create_piecewise_data<T>(data_size, outlier_probability, engine);
+
+        std::unordered_map<Type, T> res;
+
+        res[Type::QR_PIECEWISE_POINTS] = qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints);
+        res[Type::QR_PIECEWISE_MEDIANS] = qr_piecewise<T>(pd.medians, pd.f_etalon, pd.breakpoints);
+        res[Type::QR_PIECEWISE_THEIL_SEN] = qr_piecewise<T>(pd.theil_sen, pd.f_etalon, pd.breakpoints);
+
+        return res;
+}
+
+template <typename T>
 std::unordered_map<Type, T> test_all(
         const std::size_t data_size,
         const T outlier_probability,
@@ -165,8 +173,8 @@ std::unordered_map<Type, T> test_all(
 
         for (int i = 0; i < iteration_count; ++i)
         {
-                const auto distances = test_line<T>(data_size, outlier_probability, engine);
-                max(distances, max_distances);
+                max(test_line<T>(data_size, outlier_probability, engine), max_distances);
+                max(test_piecewise<T>(data_size, outlier_probability, engine), max_distances);
         }
 
         return max_distances;
@@ -251,7 +259,7 @@ void test(PCG& engine)
         }
 }
 
-void test_median()
+void test_linear_fit()
 {
         LOG("Test linear fit");
 
@@ -264,6 +272,32 @@ void test_median()
         LOG("Test linear fit passed");
 }
 
-TEST_SMALL("Linear Fit", test_median)
+void test_performance(progress::Ratio* const /*progress*/)
+{
+        LOG("Test linear fit performance");
+
+        PCG engine;
+
+        for (int data_size = 50; data_size <= 800; data_size *= 2)
+        {
+                for (int p = 0; p <= 4; ++p)
+                {
+                        const double outlier_probability = p / 10.0;
+                        std::unordered_map<Type, double> max_distances;
+                        for (int i = 0; i < 10'000; ++i)
+                        {
+                                max(test_piecewise<double>(data_size, outlier_probability, engine), max_distances);
+                        }
+                        LOG("\nLinear Fit; Probability = " + to_string(outlier_probability, 2)
+                            + "; Data size = " + to_string(data_size));
+                        write_distances(max_distances);
+                }
+        }
+
+        LOG("Test linear fit performance passed");
+}
+
+TEST_SMALL("Linear Fit", test_linear_fit)
+TEST_PERFORMANCE("Linear Fit", test_performance)
 }
 }

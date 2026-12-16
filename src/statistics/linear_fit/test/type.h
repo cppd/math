@@ -96,7 +96,10 @@ void write_distances(const std::unordered_map<Type, T>& distances)
         const auto write = [&](const Type key)
         {
                 const auto iter = distances.find(key);
-                ASSERT(iter != distances.end());
+                if (iter == distances.end())
+                {
+                        return;
+                }
                 oss << "{Type::" << type_to_string(key) << ", " << std::ceil(iter->second * 100) / 100 << "},\n";
         };
 
@@ -111,7 +114,6 @@ void write_distances(const std::unordered_map<Type, T>& distances)
                 [[fallthrough]];
         case Type::QR_LINE_THEIL_SEN:
                 write(Type::QR_LINE_THEIL_SEN);
-                oss << "//" << '\n';
                 [[fallthrough]];
 
         case Type::THEIL_SEN_POINTS:
@@ -122,7 +124,6 @@ void write_distances(const std::unordered_map<Type, T>& distances)
                 [[fallthrough]];
         case Type::THEIL_SEN_THEIL_SEN:
                 write(Type::THEIL_SEN_THEIL_SEN);
-                oss << "//" << '\n';
                 [[fallthrough]];
 
         case Type::MEDIANS_POINTS:
@@ -133,7 +134,6 @@ void write_distances(const std::unordered_map<Type, T>& distances)
                 [[fallthrough]];
         case Type::MEDIANS_THEIL_SEN:
                 write(Type::MEDIANS_THEIL_SEN);
-                oss << "//" << '\n';
                 [[fallthrough]];
 
         case Type::QR_PIECEWISE_POINTS:
