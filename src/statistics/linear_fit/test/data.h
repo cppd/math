@@ -21,7 +21,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <src/com/random/pcg.h>
 #include <src/numerical/vector_object.h>
-#include <src/statistics/linear_fit/linear_filter.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -66,8 +65,6 @@ struct LineData final
 {
         LineFunction<T> f_etalon;
         std::vector<numerical::Vector<2, T>> points;
-        std::vector<numerical::Vector<2, T>> medians;
-        std::vector<numerical::Vector<2, T>> theil_sen;
 };
 
 template <typename T>
@@ -85,22 +82,15 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
 
         const T noise_stddev = 1;
 
-        const T gate = 4;
         const T outlier_min = -5;
         const T outlier_max = 50;
 
         const std::vector<numerical::Vector<2, T>> points = impl::line_points(
                 f_etalon, x_min, x_max, noise_stddev, data_size, outlier_probability, outlier_min, outlier_max, engine);
 
-        const std::vector<numerical::Vector<2, T>> medians = linear_fit::filter_points_medians(points, gate);
-
-        const std::vector<numerical::Vector<2, T>> theil_sen = linear_fit::filter_points_theil_sen(points, gate);
-
         return {
                 .f_etalon = f_etalon,
                 .points = points,
-                .medians = medians,
-                .theil_sen = theil_sen,
         };
 }
 
@@ -110,8 +100,6 @@ struct PiecewiseData final
         PiecewiseFunction<T> f_etalon;
         std::vector<T> breakpoints;
         std::vector<numerical::Vector<2, T>> points;
-        std::vector<numerical::Vector<2, T>> medians;
-        std::vector<numerical::Vector<2, T>> theil_sen;
 };
 
 template <typename T>
@@ -166,7 +154,6 @@ PiecewiseData<T> create_piecewise_data(const std::size_t segment_data_size, cons
 
         const T noise_stddev = 1;
 
-        const T gate = 4;
         const T outlier_min = -5;
         const T outlier_max = 50;
 
@@ -175,18 +162,10 @@ PiecewiseData<T> create_piecewise_data(const std::size_t segment_data_size, cons
         const std::vector<numerical::Vector<2, T>> points = impl::line_points(
                 f_etalon, x_min, x_max, noise_stddev, data_size, outlier_probability, outlier_min, outlier_max, engine);
 
-        const std::vector<numerical::Vector<2, T>> medians =
-                linear_fit::filter_points_medians(points, breakpoints_result, gate);
-
-        const std::vector<numerical::Vector<2, T>> theil_sen =
-                linear_fit::filter_points_theil_sen(points, breakpoints_result, gate);
-
         return {
                 .f_etalon = f_etalon,
                 .breakpoints = breakpoints_result,
                 .points = points,
-                .medians = medians,
-                .theil_sen = theil_sen,
         };
 }
 }
