@@ -279,49 +279,51 @@ void test_performance_piecewise(const int data_size, const T outlier_probability
 {
         const T gate = 4;
 
-        std::unordered_map<Type, T> max_distances;
-
-        const auto log = [&](const Type type)
+        const auto log_time = [&](const std::string& name, const T time)
         {
-                LOG(std::string(type_to_string(type)) + " = " + to_string(max_distances[type], 2));
+                LOG(name + " time = " + to_string_digit_groups(std::llround(1000 * time)) + "ms");
         };
 
-        const int count = 1'000;
+        const auto log_max = [&](const Type type, const T max)
+        {
+                LOG(std::string(type_to_string(type)) + " max = " + to_string(max, 2));
+        };
+
+        const int iteration_count = 1'000;
+
         T sum_medians = 0;
         T sum_theil_sen = 0;
 
-        for (int i = 0; i < count; ++i)
+        T max_points = -1;
+        T max_medians = -1;
+        T max_theil_sen = -1;
+
+        for (int i = 0; i < iteration_count; ++i)
         {
                 const PiecewiseData<T> pd = create_piecewise_data<T>(data_size, outlier_probability, engine);
 
                 const Clock::time_point medians_start_time = Clock::now();
-                const std::vector<numerical::Vector<2, T>> medians_points =
-                        linear_fit::filter_points_medians(pd.points, pd.breakpoints, gate);
+                const auto points_medians = linear_fit::filter_points_medians(pd.points, pd.breakpoints, gate);
                 sum_medians += duration_from(medians_start_time);
 
                 const Clock::time_point theil_sen_start_time = Clock::now();
-                const std::vector<numerical::Vector<2, T>> theil_sen_points =
-                        linear_fit::filter_points_theil_sen(pd.points, pd.breakpoints, gate);
+                const auto points_theil_sen = linear_fit::filter_points_theil_sen(pd.points, pd.breakpoints, gate);
                 sum_theil_sen += duration_from(theil_sen_start_time);
 
-                std::unordered_map<Type, T> res;
-
-                res[Type::QR_PIECEWISE_POINTS] = qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints);
-                res[Type::QR_PIECEWISE_MEDIANS] = qr_piecewise<T>(medians_points, pd.f_etalon, pd.breakpoints);
-                res[Type::QR_PIECEWISE_THEIL_SEN] = qr_piecewise<T>(theil_sen_points, pd.f_etalon, pd.breakpoints);
-
-                max(res, max_distances);
+                max_points = std::max(max_points, qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints));
+                max_medians = std::max(max_medians, qr_piecewise<T>(points_medians, pd.f_etalon, pd.breakpoints));
+                max_theil_sen = std::max(max_theil_sen, qr_piecewise<T>(points_theil_sen, pd.f_etalon, pd.breakpoints));
         }
 
         LOG("\nLinear Fit Piecewise; Probability = " + to_string(outlier_probability, 2)
             + "; Data size = " + to_string(data_size));
 
-        LOG("Medians = " + to_string_digit_groups(std::llround(1000 * sum_medians / count)) + "ms");
-        LOG("Theil-Sen = " + to_string_digit_groups(std::llround(1000 * sum_theil_sen / count)) + "ms");
+        log_time("Medians", sum_medians / iteration_count);
+        log_time("Theil-Sen", sum_theil_sen / iteration_count);
 
-        log(Type::QR_PIECEWISE_POINTS);
-        log(Type::QR_PIECEWISE_MEDIANS);
-        log(Type::QR_PIECEWISE_THEIL_SEN);
+        log_max(Type::QR_PIECEWISE_POINTS, max_points);
+        log_max(Type::QR_PIECEWISE_MEDIANS, max_medians);
+        log_max(Type::QR_PIECEWISE_THEIL_SEN, max_theil_sen);
 }
 
 void test_linear_fit()
@@ -343,9 +345,9 @@ void test_performance(progress::Ratio* const /*progress*/)
 
         PCG engine;
 
-        for (int data_size = 50; data_size <= 1600; data_size *= 2)
+        for (int p = 0; p <= 4; ++p)
         {
-                for (int p = 0; p <= 4; ++p)
+                for (int data_size = 50; data_size <= 1600; data_size *= 2)
                 {
                         const double outlier_probability = p / 10.0;
                         test_performance_piecewise<double>(data_size, outlier_probability, engine);
