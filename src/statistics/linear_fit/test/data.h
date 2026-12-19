@@ -82,8 +82,9 @@ LineData<T> create_line_data(const std::size_t data_size, const T outlier_probab
 
         const T noise_stddev = 1;
 
-        const T outlier_min = -5;
-        const T outlier_max = 50;
+        const T outlier_range = std::uniform_real_distribution<T>(10 * noise_stddev, 30 * noise_stddev)(engine);
+        const T outlier_min = std::uniform_real_distribution<T>(-outlier_range, 0)(engine);
+        const T outlier_max = outlier_min + outlier_range;
 
         const std::vector<numerical::Vector<2, T>> points = impl::line_points(
                 f_etalon, x_min, x_max, noise_stddev, data_size, outlier_probability, outlier_min, outlier_max, engine);
@@ -154,8 +155,9 @@ PiecewiseData<T> create_piecewise_data(const std::size_t segment_data_size, cons
 
         const T noise_stddev = 1;
 
-        const T outlier_min = -5;
-        const T outlier_max = 50;
+        const T outlier_range = std::uniform_real_distribution<T>(10 * noise_stddev, 30 * noise_stddev)(engine);
+        const T outlier_min = std::uniform_real_distribution<T>(-outlier_range, 0)(engine);
+        const T outlier_max = outlier_min + outlier_range;
 
         const PiecewiseFunction<T> f_etalon(breakpoints_etalon, betas_etalon);
 
