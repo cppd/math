@@ -117,7 +117,7 @@ PiecewiseData<T> create_piecewise_data(const std::size_t segment_data_size, cons
         {
                 std::vector<T> res;
                 res.push_back(x_min);
-                const int count = std::uniform_int_distribution<int>(0, 5)(engine);
+                const int count = std::uniform_int_distribution<int>(0, 6)(engine);
                 Distribution d(-98, 98);
                 for (int i = 0; i < count; ++i)
                 {

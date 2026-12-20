@@ -203,55 +203,64 @@ std::unordered_map<Type, T> test_all(
 template <typename T>
 void test(PCG& engine)
 {
-        const T gate = 4;
+        const T gate = 3;
         const std::size_t data_size = 200;
         const int iteration_count = 5;
 
         const std::vector<std::tuple<T, std::unordered_map<Type, T>>> p_limits{
-                {  0,
+                {0.0,
                  {
-                 {Type::QR_LINE_POINTS, 0.35},
-                 {Type::QR_LINE_MEDIANS, 0.37},
-                 {Type::QR_LINE_THEIL_SEN, 0.37},
-                 {Type::THEIL_SEN_POINTS, 0.41},
-                 {Type::THEIL_SEN_MEDIANS, 0.42},
-                 {Type::THEIL_SEN_THEIL_SEN, 0.42},
-                 {Type::MEDIANS_POINTS, 0.42},
-                 {Type::MEDIANS_MEDIANS, 0.44},
-                 {Type::MEDIANS_THEIL_SEN, 0.44},
+                 {Type::QR_LINE_POINTS, 0.34},
+                 {Type::QR_LINE_MEDIANS, 0.38},
+                 {Type::QR_LINE_THEIL_SEN, 0.38},
+                 //
+                 {Type::THEIL_SEN_POINTS, 0.36},
+                 {Type::THEIL_SEN_MEDIANS, 0.41},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.41},
+                 //
+                 {Type::MEDIANS_POINTS, 0.38},
+                 {Type::MEDIANS_MEDIANS, 0.43},
+                 {Type::MEDIANS_THEIL_SEN, 0.43},
+                 //
                  {Type::QR_PIECEWISE_POINTS, 0.71},
                  {Type::QR_PIECEWISE_MEDIANS, 0.71},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.71},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.70},
                  }},
                 {0.2,
                  {
-                 {Type::QR_LINE_POINTS, 4.58},
-                 {Type::QR_LINE_MEDIANS, 0.66},
-                 {Type::QR_LINE_THEIL_SEN, 0.62},
+                 {Type::QR_LINE_POINTS, 4.14},
+                 {Type::QR_LINE_MEDIANS, 0.47},
+                 {Type::QR_LINE_THEIL_SEN, 0.45},
+                 //
                  {Type::THEIL_SEN_POINTS, 0.72},
-                 {Type::THEIL_SEN_MEDIANS, 0.50},
-                 {Type::THEIL_SEN_THEIL_SEN, 0.49},
-                 {Type::MEDIANS_POINTS, 0.71},
-                 {Type::MEDIANS_MEDIANS, 0.54},
+                 {Type::THEIL_SEN_MEDIANS, 0.51},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.47},
+                 //
+                 {Type::MEDIANS_POINTS, 0.72},
+                 {Type::MEDIANS_MEDIANS, 0.52},
                  {Type::MEDIANS_THEIL_SEN, 0.52},
-                 {Type::QR_PIECEWISE_POINTS, 3.48},
-                 {Type::QR_PIECEWISE_MEDIANS, 0.64},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 0.64},
+                 //
+                 {Type::QR_PIECEWISE_POINTS, 3.53},
+                 {Type::QR_PIECEWISE_MEDIANS, 0.66},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 0.66},
                  }},
                 {0.4,
                  {
-                 {Type::QR_LINE_POINTS, 7.80},
-                 {Type::QR_LINE_MEDIANS, 5.99},
-                 {Type::QR_LINE_THEIL_SEN, 5.52},
-                 {Type::THEIL_SEN_POINTS, 3.20},
-                 {Type::THEIL_SEN_MEDIANS, 2.66},
-                 {Type::THEIL_SEN_THEIL_SEN, 2.16},
-                 {Type::MEDIANS_POINTS, 3.20},
-                 {Type::MEDIANS_MEDIANS, 2.55},
-                 {Type::MEDIANS_THEIL_SEN, 1.89},
-                 {Type::QR_PIECEWISE_POINTS, 6.53},
-                 {Type::QR_PIECEWISE_MEDIANS, 1.96},
-                 {Type::QR_PIECEWISE_THEIL_SEN, 1.87},
+                 {Type::QR_LINE_POINTS, 7.47},
+                 {Type::QR_LINE_MEDIANS, 1.50},
+                 {Type::QR_LINE_THEIL_SEN, 1.46},
+                 //
+                 {Type::THEIL_SEN_POINTS, 1.77},
+                 {Type::THEIL_SEN_MEDIANS, 0.75},
+                 {Type::THEIL_SEN_THEIL_SEN, 0.77},
+                 //
+                 {Type::MEDIANS_POINTS, 1.90},
+                 {Type::MEDIANS_MEDIANS, 0.75},
+                 {Type::MEDIANS_THEIL_SEN, 0.77},
+                 //
+                 {Type::QR_PIECEWISE_POINTS, 6.58},
+                 {Type::QR_PIECEWISE_MEDIANS, 1.34},
+                 {Type::QR_PIECEWISE_THEIL_SEN, 1.38},
                  }},
         };
 
@@ -272,7 +281,12 @@ void test(PCG& engine)
 }
 
 template <typename T>
-void test_performance_piecewise(const int data_size, const T outlier_probability, const T gate, PCG& engine)
+void test_performance_piecewise(
+        const int data_size,
+        const T outlier_probability,
+        const T gate,
+        const int iteration_count,
+        PCG& engine)
 {
         const auto log_time = [&](const std::string& name, const T time)
         {
@@ -284,14 +298,15 @@ void test_performance_piecewise(const int data_size, const T outlier_probability
                 LOG(std::string(type_to_string(type)) + " max = " + to_string(max, 2));
         };
 
-        const int iteration_count = 1'000;
+        T sum_time_medians = 0;
+        T sum_time_theil_sen = 0;
 
-        T sum_medians = 0;
-        T sum_theil_sen = 0;
+        T max_rmse_points = -1;
+        T max_rmse_medians = -1;
+        T max_rmse_theil_sen = -1;
 
-        T max_points = -1;
-        T max_medians = -1;
-        T max_theil_sen = -1;
+        T sum_r_medians = 0;
+        T sum_r_theil_sen = 0;
 
         for (int i = 0; i < iteration_count; ++i)
         {
@@ -299,26 +314,34 @@ void test_performance_piecewise(const int data_size, const T outlier_probability
 
                 const Clock::time_point medians_start_time = Clock::now();
                 const auto points_medians = linear_fit::filter_points_medians(pd.points, pd.breakpoints, gate);
-                sum_medians += duration_from(medians_start_time);
+                sum_time_medians += duration_from(medians_start_time);
 
                 const Clock::time_point theil_sen_start_time = Clock::now();
                 const auto points_theil_sen = linear_fit::filter_points_theil_sen(pd.points, pd.breakpoints, gate);
-                sum_theil_sen += duration_from(theil_sen_start_time);
+                sum_time_theil_sen += duration_from(theil_sen_start_time);
 
-                max_points = std::max(max_points, qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints));
-                max_medians = std::max(max_medians, qr_piecewise<T>(points_medians, pd.f_etalon, pd.breakpoints));
-                max_theil_sen = std::max(max_theil_sen, qr_piecewise<T>(points_theil_sen, pd.f_etalon, pd.breakpoints));
+                max_rmse_points = std::max(max_rmse_points, qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints));
+                max_rmse_medians =
+                        std::max(max_rmse_medians, qr_piecewise<T>(points_medians, pd.f_etalon, pd.breakpoints));
+                max_rmse_theil_sen =
+                        std::max(max_rmse_theil_sen, qr_piecewise<T>(points_theil_sen, pd.f_etalon, pd.breakpoints));
+
+                sum_r_medians += static_cast<T>(pd.points.size() - points_medians.size()) / pd.points.size();
+                sum_r_theil_sen += static_cast<T>(pd.points.size() - points_theil_sen.size()) / pd.points.size();
         }
 
         LOG("\nLinear Fit Piecewise; Outlier probability = " + to_string(outlier_probability, 2)
             + "; Data size = " + to_string(data_size) + "; Gate = " + to_string(gate));
 
-        log_time("Medians", sum_medians / iteration_count);
-        log_time("Theil-Sen", sum_theil_sen / iteration_count);
+        LOG("Medians rejection = " + to_string(sum_r_medians / iteration_count, 2));
+        LOG("Theil-Sen rejection = " + to_string(sum_r_theil_sen / iteration_count, 2));
 
-        log_max(Type::QR_PIECEWISE_POINTS, max_points);
-        log_max(Type::QR_PIECEWISE_MEDIANS, max_medians);
-        log_max(Type::QR_PIECEWISE_THEIL_SEN, max_theil_sen);
+        log_time("Medians", sum_time_medians / iteration_count);
+        log_time("Theil-Sen", sum_time_theil_sen / iteration_count);
+
+        log_max(Type::QR_PIECEWISE_POINTS, max_rmse_points);
+        log_max(Type::QR_PIECEWISE_MEDIANS, max_rmse_medians);
+        log_max(Type::QR_PIECEWISE_THEIL_SEN, max_rmse_theil_sen);
 }
 
 void test_linear_fit()
@@ -340,13 +363,16 @@ void test_performance(progress::Ratio* const /*progress*/)
 
         PCG engine;
 
+        const int iteration_count = 10'000;
+
         for (int p_10 = 0; p_10 <= 4; ++p_10)
         {
                 for (int data_size = 100; data_size <= 1600; data_size *= 2)
                 {
-                        for (int gate = 3; gate <= 6; ++gate)
+                        for (int gate = 2; gate <= 5; ++gate)
                         {
-                                test_performance_piecewise<double>(data_size, p_10 / 10.0, gate, engine);
+                                test_performance_piecewise<double>(
+                                        data_size, p_10 / 10.0, gate, iteration_count, engine);
                         }
                 }
         }
