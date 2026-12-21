@@ -290,20 +290,33 @@ void test_performance_piecewise(
 {
         const auto log_time = [&](const std::string& name, const T time)
         {
-                LOG(name + " time = " + to_string_digit_groups(std::llround(1000 * time)) + "ms");
+                LOG(name + " time = " + to_string(1000 * time, 2) + "ms");
         };
 
-        const auto log_max = [&](const Type type, const T max)
+        const auto log_rejection = [&](const std::string& name, const T rejection)
         {
-                LOG(std::string(type_to_string(type)) + " max = " + to_string(max, 2));
+                LOG(name + " rejection = " + to_string(100 * rejection, 2) + '%');
+        };
+
+        const auto log_rmse = [&](const Type type, std::vector<T> rmse)
+        {
+                const T max = *std::ranges::max_element(rmse);
+
+                const T percentile = 0.999;
+                const std::size_t index_p = std::floor(percentile * (rmse.size() - 1));
+                std::nth_element(rmse.begin(), rmse.begin() + index_p, rmse.end());
+                const T p = rmse[index_p];
+
+                LOG(std::string(type_to_string(type)) + "; max = " + to_string(max, 2) + ", p("
+                    + to_string(percentile * 100, 3) + ") = " + to_string(p, 2));
         };
 
         T sum_time_medians = 0;
         T sum_time_theil_sen = 0;
 
-        T max_rmse_points = -1;
-        T max_rmse_medians = -1;
-        T max_rmse_theil_sen = -1;
+        std::vector<T> rmse_points;
+        std::vector<T> rmse_medians;
+        std::vector<T> rmse_theil_sen;
 
         T sum_r_medians = 0;
         T sum_r_theil_sen = 0;
@@ -320,28 +333,26 @@ void test_performance_piecewise(
                 const auto points_theil_sen = linear_fit::filter_points_theil_sen(pd.points, pd.breakpoints, gate);
                 sum_time_theil_sen += duration_from(theil_sen_start_time);
 
-                max_rmse_points = std::max(max_rmse_points, qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints));
-                max_rmse_medians =
-                        std::max(max_rmse_medians, qr_piecewise<T>(points_medians, pd.f_etalon, pd.breakpoints));
-                max_rmse_theil_sen =
-                        std::max(max_rmse_theil_sen, qr_piecewise<T>(points_theil_sen, pd.f_etalon, pd.breakpoints));
+                rmse_points.push_back(qr_piecewise<T>(pd.points, pd.f_etalon, pd.breakpoints));
+                rmse_medians.push_back(qr_piecewise<T>(points_medians, pd.f_etalon, pd.breakpoints));
+                rmse_theil_sen.push_back(qr_piecewise<T>(points_theil_sen, pd.f_etalon, pd.breakpoints));
 
                 sum_r_medians += static_cast<T>(pd.points.size() - points_medians.size()) / pd.points.size();
                 sum_r_theil_sen += static_cast<T>(pd.points.size() - points_theil_sen.size()) / pd.points.size();
         }
 
-        LOG("\nLinear Fit Piecewise; Outlier probability = " + to_string(outlier_probability, 2)
-            + "; Data size = " + to_string(data_size) + "; Gate = " + to_string(gate));
+        LOG("Linear Fit Piecewise; Outlier probability = " + to_string(100 * outlier_probability, 2)
+            + "%; Data size = " + to_string(data_size) + "; Gate = " + to_string(gate));
 
-        LOG("Medians rejection = " + to_string(sum_r_medians / iteration_count, 2));
-        LOG("Theil-Sen rejection = " + to_string(sum_r_theil_sen / iteration_count, 2));
+        log_rejection("Medians", sum_r_medians / iteration_count);
+        log_rejection("Theil-Sen", sum_r_theil_sen / iteration_count);
 
         log_time("Medians", sum_time_medians / iteration_count);
         log_time("Theil-Sen", sum_time_theil_sen / iteration_count);
 
-        log_max(Type::QR_PIECEWISE_POINTS, max_rmse_points);
-        log_max(Type::QR_PIECEWISE_MEDIANS, max_rmse_medians);
-        log_max(Type::QR_PIECEWISE_THEIL_SEN, max_rmse_theil_sen);
+        log_rmse(Type::QR_PIECEWISE_POINTS, rmse_points);
+        log_rmse(Type::QR_PIECEWISE_MEDIANS, rmse_medians);
+        log_rmse(Type::QR_PIECEWISE_THEIL_SEN, rmse_theil_sen);
 }
 
 void test_linear_fit()
@@ -369,8 +380,10 @@ void test_performance(progress::Ratio* const /*progress*/)
         {
                 for (int data_size = 100; data_size <= 1600; data_size *= 2)
                 {
+                        LOG("\n---------------------------------------------------------------");
                         for (int gate = 2; gate <= 5; ++gate)
                         {
+                                LOG("");
                                 test_performance_piecewise<double>(
                                         data_size, p_10 / 10.0, gate, iteration_count, engine);
                         }
