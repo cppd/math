@@ -33,6 +33,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iomanip>
+#include <ios>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -288,14 +291,17 @@ void test_performance_piecewise(
         const int iteration_count,
         PCG& engine)
 {
+        std::ostringstream oss;
+        oss << std::fixed << std::setprecision(2) << std::left;
+
         const auto log_time = [&](const std::string& name, const T time)
         {
-                LOG(name + " time = " + to_string(1000 * time, 2) + "ms");
+                oss << std::setw(14) << (name + " time") << " = " << 1000 * time << "ms" << '\n';
         };
 
         const auto log_rejection = [&](const std::string& name, const T rejection)
         {
-                LOG(name + " rejection = " + to_string(100 * rejection, 2) + '%');
+                oss << std::setw(19) << (name + " rejection") << " = " << 100 * rejection << '%' << '\n';
         };
 
         const auto log_rmse = [&](const Type type, std::vector<T> rmse)
@@ -307,8 +313,8 @@ void test_performance_piecewise(
                 std::nth_element(rmse.begin(), rmse.begin() + index_p, rmse.end());
                 const T p = rmse[index_p];
 
-                LOG(std::string(type_to_string(type)) + "; max = " + to_string(max, 2) + ", p("
-                    + to_string(percentile * 100, 3) + ") = " + to_string(p, 2));
+                oss << std::setw(22) << type_to_string(type);
+                oss << " max = " << max << ", p(" << 100 * percentile << ") = " << p << '\n';
         };
 
         T sum_time_medians = 0;
@@ -341,8 +347,8 @@ void test_performance_piecewise(
                 sum_r_theil_sen += static_cast<T>(pd.points.size() - points_theil_sen.size()) / pd.points.size();
         }
 
-        LOG("Linear Fit Piecewise; Outlier probability = " + to_string(100 * outlier_probability, 2)
-            + "%; Data size = " + to_string(data_size) + "; Gate = " + to_string(gate));
+        oss << "Linear Fit Piecewise; Outlier probability = " << 100 * outlier_probability
+            << "%; Data size = " << data_size << "; Gate = " << gate << '\n';
 
         log_rejection("Medians", sum_r_medians / iteration_count);
         log_rejection("Theil-Sen", sum_r_theil_sen / iteration_count);
@@ -353,6 +359,8 @@ void test_performance_piecewise(
         log_rmse(Type::QR_PIECEWISE_POINTS, rmse_points);
         log_rmse(Type::QR_PIECEWISE_MEDIANS, rmse_medians);
         log_rmse(Type::QR_PIECEWISE_THEIL_SEN, rmse_theil_sen);
+
+        LOG(oss.str());
 }
 
 void test_linear_fit()
