@@ -61,6 +61,28 @@ void max(const T& data, T& max)
         }
 }
 
+template <typename T>
+T compute_percentile(std::vector<T> data, const T percentile)
+{
+        ASSERT(!data.empty());
+        ASSERT(percentile >= 0 && percentile <= 100);
+
+        const T r = (percentile / 100) * (data.size() - 1);
+        const std::size_t low = std::floor(r);
+        const std::size_t high = std::ceil(r);
+
+        std::nth_element(data.begin(), data.begin() + low, data.end());
+
+        const T low_value = data[low];
+        if (low == high)
+        {
+                return low_value;
+        }
+
+        const auto high_value = *std::min_element(data.begin() + low + 1, data.end());
+        return std::lerp(low_value, high_value, r - low);
+}
+
 template <typename T, typename F>
 T compute_rmse(const std::vector<numerical::Vector<2, T>>& points, const F& f1, const F& f2)
 {
@@ -308,13 +330,11 @@ void test_performance_piecewise(
         {
                 const T max = *std::ranges::max_element(rmse);
 
-                const T percentile = 0.999;
-                const std::size_t index_p = std::floor(percentile * (rmse.size() - 1));
-                std::nth_element(rmse.begin(), rmse.begin() + index_p, rmse.end());
-                const T p = rmse[index_p];
+                const T percentile = 99.9;
+                const T p = compute_percentile(rmse, percentile);
 
                 oss << std::setw(22) << type_to_string(type);
-                oss << " max = " << max << ", p(" << 100 * percentile << ") = " << p << '\n';
+                oss << " max = " << max << ", p(" << percentile << ") = " << p << '\n';
         };
 
         T sum_time_medians = 0;
