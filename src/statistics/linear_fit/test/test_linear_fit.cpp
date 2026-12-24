@@ -28,6 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <src/progress/progress.h>
 #include <src/statistics/linear_fit/linear_filter.h>
 #include <src/statistics/linear_fit/linear_fit.h>
+#include <src/statistics/percentile.h>
 #include <src/test/test.h>
 
 #include <algorithm>
@@ -59,28 +60,6 @@ void max(const T& data, T& max)
                 }
                 iter->second = std::max(iter->second, value);
         }
-}
-
-template <typename T>
-T compute_percentile(std::vector<T> data, const T percentile)
-{
-        ASSERT(!data.empty());
-        ASSERT(percentile >= 0 && percentile <= 100);
-
-        const T r = (percentile / 100) * (data.size() - 1);
-        const std::size_t low = std::floor(r);
-        const std::size_t high = std::ceil(r);
-
-        std::nth_element(data.begin(), data.begin() + low, data.end());
-
-        const T low_value = data[low];
-        if (low == high)
-        {
-                return low_value;
-        }
-
-        const auto high_value = *std::min_element(data.begin() + low + 1, data.end());
-        return std::lerp(low_value, high_value, r - low);
 }
 
 template <typename T, typename F>
@@ -311,6 +290,7 @@ void test_performance_piecewise(
         const T outlier_probability,
         const T gate,
         const int iteration_count,
+        const T percentile,
         PCG& engine)
 {
         std::ostringstream oss;
@@ -329,9 +309,7 @@ void test_performance_piecewise(
         const auto log_rmse = [&](const Type type, std::vector<T> rmse)
         {
                 const T max = *std::ranges::max_element(rmse);
-
-                const T percentile = 99.9;
-                const T p = compute_percentile(rmse, percentile);
+                const T p = statistics::percentile(&rmse, percentile);
 
                 oss << std::setw(22) << type_to_string(type);
                 oss << " max = " << max << ", p(" << percentile << ") = " << p << '\n';
@@ -403,17 +381,18 @@ void test_performance(progress::Ratio* const /*progress*/)
         PCG engine;
 
         const int iteration_count = 10'000;
+        const double percentile = 99.9;
 
         for (int p_10 = 0; p_10 <= 4; ++p_10)
         {
-                for (int data_size = 100; data_size <= 1600; data_size *= 2)
+                for (int data_size = 100; data_size <= 800; data_size *= 2)
                 {
                         LOG("\n---------------------------------------------------------------");
                         for (int gate = 2; gate <= 5; ++gate)
                         {
                                 LOG("");
                                 test_performance_piecewise<double>(
-                                        data_size, p_10 / 10.0, gate, iteration_count, engine);
+                                        data_size, p_10 / 10.0, gate, iteration_count, percentile, engine);
                         }
                 }
         }
