@@ -61,7 +61,7 @@ T norm(const std::vector<T>& x)
 }
 
 template <typename T>
-T dot(const std::vector<T>& a, const std::span<T> b)
+T dot(const std::vector<T>& a, const std::span<const T> b)
 {
         ASSERT(a.size() == b.size());
         ASSERT(!a.empty());
@@ -156,7 +156,7 @@ void reflect(const HouseholderReflection<T>& hr, const std::span<T> x)
         // P * A = (I - beta * v * v^T) * A
         // P * A = A - (beta * v) * (v^T * A)
 
-        const T k = hr.beta * dot(hr.v, x);
+        const T k = hr.beta * dot(hr.v, std::span<const T>(x));
         for (std::size_t i = 0; i < x.size(); ++i)
         {
                 x[i] -= k * hr.v[i];
@@ -164,7 +164,7 @@ void reflect(const HouseholderReflection<T>& hr, const std::span<T> x)
 }
 
 template <typename T>
-void solve_x(std::vector<std::vector<T>>& a, std::vector<T>& b)
+void solve_x(const std::vector<std::vector<T>>& a, std::vector<T>& b)
 {
         using Signed = std::make_signed_t<std::size_t>;
 
@@ -187,13 +187,13 @@ void solve_x(std::vector<std::vector<T>>& a, std::vector<T>& b)
 }
 
 template <typename T>
-[[nodiscard]] std::vector<T> qr_solve(std::vector<std::vector<T>>& a, std::vector<T>& b)
+[[nodiscard]] std::vector<T> qr_solve(std::vector<std::vector<T>>& a_columns, std::vector<T>& b)
 {
         namespace impl = qr_implementation;
 
-        impl::check_size(a, b);
+        impl::check_size(a_columns, b);
 
-        const std::size_t n = a.size();
+        const std::size_t n = a_columns.size();
         const std::size_t m = b.size();
 
         impl::HouseholderReflection<T> hr;
@@ -204,18 +204,18 @@ template <typename T>
         for (std::size_t col = 0; col < max_col; ++col)
         {
                 hr.v.resize(m - col);
-                std::copy(a[col].begin() + col, a[col].end(), hr.v.begin());
+                std::copy(a_columns[col].begin() + col, a_columns[col].end(), hr.v.begin());
                 impl::householder_reflection(hr);
 
-                a[col][col] = hr.sigma;
+                a_columns[col][col] = hr.sigma;
                 for (std::size_t j = col + 1; j < n; ++j)
                 {
-                        impl::reflect(hr, std::span(a[j].begin() + col, a[j].end()));
+                        impl::reflect(hr, std::span(a_columns[j].begin() + col, a_columns[j].end()));
                 }
                 impl::reflect(hr, std::span(b.begin() + col, b.end()));
         }
 
-        impl::solve_x(a, b);
+        impl::solve_x(a_columns, b);
 
         return {b.begin(), b.begin() + n};
 }
