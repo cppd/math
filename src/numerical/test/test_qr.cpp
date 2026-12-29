@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <src/com/print.h>
 #include <src/com/random/pcg.h>
 #include <src/numerical/qr.h>
+#include <src/numerical/qr_matrix.h>
 #include <src/test/test.h>
 
 #include <algorithm>
@@ -64,17 +65,15 @@ T norm(const std::vector<T>& x)
 }
 
 template <typename T>
-std::vector<std::vector<T>> random_matrix(const std::size_t row, const std::size_t col, PCG& engine)
+QrMatrix<T> random_matrix(const std::size_t row, const std::size_t col, PCG& engine)
 {
         std::uniform_real_distribution<T> urd(-10, 10);
-        std::vector<std::vector<T>> res;
-        res.resize(col);
+        QrMatrix<T> res(row, col);
         for (std::size_t c = 0; c < col; ++c)
         {
-                res[c].resize(row);
                 for (std::size_t r = 0; r < row; ++r)
                 {
-                        res[c][r] = urd(engine);
+                        res[r, c] = urd(engine);
                 }
         }
         return res;
@@ -93,14 +92,14 @@ std::vector<T> random_vector(const std::size_t size, PCG& engine)
 }
 
 template <typename T>
-std::vector<T> mul(const std::vector<std::vector<T>>& a, const std::vector<T>& b)
+std::vector<T> mul(const QrMatrix<T>& a, const std::vector<T>& b)
 {
-        ASSERT(a.size() == b.size());
-        ASSERT(!a.empty());
+        ASSERT(a.columns() == b.size());
 
-        const std::size_t cols = a.size();
-        const std::size_t rows = a[0].size();
+        const std::size_t rows = a.rows();
+        const std::size_t cols = a.columns();
         ASSERT(rows > 0);
+        ASSERT(cols > 0);
 
         std::vector<T> res(rows);
         for (std::size_t r = 0; r < rows; ++r)
@@ -108,8 +107,7 @@ std::vector<T> mul(const std::vector<std::vector<T>>& a, const std::vector<T>& b
                 res[r] = 0;
                 for (std::size_t c = 0; c < cols; ++c)
                 {
-                        ASSERT(a[c].size() == rows);
-                        res[r] += a[c][r] * b[c];
+                        res[r] += a[r, c] * b[c];
                 }
         }
         return res;
@@ -169,12 +167,12 @@ void test_reflection(const T precision, PCG& engine)
 template <typename T>
 void test_solve(const std::size_t size, const T precision, PCG& engine)
 {
-        const std::vector<std::vector<T>> a = random_matrix<T>(size, size, engine);
+        const QrMatrix<T> a = random_matrix<T>(size, size, engine);
         const std::vector<T> b = random_vector<T>(size, engine);
 
         const std::vector<T> x = [&]
         {
-                std::vector<std::vector<T>> as = a;
+                QrMatrix<T> as = a;
                 std::vector<T> bs = b;
                 return qr_solve(as, bs);
         }();
@@ -203,7 +201,7 @@ void test_solve_ls(const std::size_t size, const T precision, PCG& engine)
         const std::size_t n = size;
         const std::size_t m = 1000 * n;
 
-        const std::vector<std::vector<T>> a = random_matrix<T>(m, n, engine);
+        const QrMatrix<T> a = random_matrix<T>(m, n, engine);
         const std::vector<T> x_truth = random_vector<T>(n, engine);
 
         const std::vector<T> b = [&]
@@ -219,7 +217,7 @@ void test_solve_ls(const std::size_t size, const T precision, PCG& engine)
 
         const std::vector<T> x = [&]
         {
-                std::vector<std::vector<T>> as = a;
+                QrMatrix<T> as = a;
                 std::vector<T> bs = b;
                 return qr_solve(as, bs);
         }();

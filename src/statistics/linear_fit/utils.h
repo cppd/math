@@ -19,9 +19,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <src/com/error.h>
 #include <src/com/print.h>
+#include <src/numerical/qr_matrix.h>
 #include <src/numerical/vector.h>
 #include <src/statistics/median.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <tuple>
 #include <vector>
@@ -127,41 +129,36 @@ std::tuple<T, T> intercept_slope(const std::vector<numerical::Vector<2, T>>& poi
 }
 
 template <typename T>
-std::vector<std::vector<T>> least_squares_a(const std::vector<numerical::Vector<2, T>>& points)
+numerical::QrMatrix<T> least_squares_a(const std::vector<numerical::Vector<2, T>>& points)
 {
-        std::vector<std::vector<T>> a(2);
+        numerical::QrMatrix<T> a(points.size(), 2);
 
-        a[0].resize(points.size(), 1);
-        a[1].reserve(points.size());
+        std::ranges::fill(a.column(0), T{1});
 
-        for (const numerical::Vector<2, T>& p : points)
+        for (std::size_t row = 0; row < points.size(); ++row)
         {
-                a[1].push_back(p[0]);
+                a[row, 1] = points[row][0];
         }
 
         return a;
 }
 
 template <typename T>
-std::vector<std::vector<T>> least_squares_a(
+numerical::QrMatrix<T> least_squares_a(
         const std::vector<numerical::Vector<2, T>>& points,
         const std::vector<T>& breakpoints)
 {
-        std::vector<std::vector<T>> a(1 + breakpoints.size());
+        numerical::QrMatrix<T> a(points.size(), 1 + breakpoints.size());
 
-        a[0].resize(points.size(), 1);
-        for (std::size_t i = 1; i < a.size(); ++i)
-        {
-                a[i].reserve(points.size());
-        }
+        std::ranges::fill(a.column(0), T{1});
 
-        for (const numerical::Vector<2, T>& p : points)
+        for (std::size_t row = 0; row < points.size(); ++row)
         {
-                const T x = p[0];
+                const T x = points[row][0];
                 for (std::size_t i = 0; i < breakpoints.size(); ++i)
                 {
                         const T b = breakpoints[i];
-                        a[i + 1].push_back(x > b ? x - b : 0);
+                        a[row, i + 1] = (x > b ? x - b : 0);
                 }
         }
 

@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <src/com/error.h>
 #include <src/numerical/qr.h>
+#include <src/numerical/qr_matrix.h>
 #include <src/numerical/vector.h>
 
 #include <vector>
@@ -39,7 +40,7 @@ template <typename T>
 {
         static_assert(std::is_floating_point_v<T>);
 
-        std::vector<std::vector<T>> a = utils::least_squares_a(points);
+        numerical::QrMatrix<T> a = utils::least_squares_a(points);
         std::vector<T> b = utils::least_squares_b(points);
 
         const std::vector<T> s = numerical::qr_solve(a, b);
@@ -60,7 +61,7 @@ template <typename T>
 
         utils::check_breakpoints(breakpoints);
 
-        std::vector<std::vector<T>> a = utils::least_squares_a(points, breakpoints);
+        numerical::QrMatrix<T> a = utils::least_squares_a(points, breakpoints);
         std::vector<T> b = utils::least_squares_b(points);
 
         std::vector<T> s = numerical::qr_solve(a, b);

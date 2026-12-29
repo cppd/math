@@ -33,6 +33,8 @@ The Johns Hopkins University Press, 2013.
 
 #pragma once
 
+#include "qr_matrix.h"
+
 #include <src/com/error.h>
 #include <src/com/print.h>
 
@@ -88,27 +90,22 @@ void normalize_householder(std::vector<T>& v)
 }
 
 template <typename T>
-void check_size(const std::vector<std::vector<T>>& a, const std::vector<T>& b)
+void check_size(const QrMatrix<T>& a, const std::vector<T>& b)
 {
-        const std::size_t m = b.size();
-        const std::size_t n = a.size();
-
-        if (n < 1)
+        if (a.columns() < 1)
         {
                 error("Empty system for QR, n = 0");
         }
 
-        if (m < n)
+        if (a.rows() < a.columns())
         {
-                error("Underdetermined system for QR, m (" + to_string(m) + ") is less than n (" + to_string(n) + ")");
+                error("Underdetermined system for QR, m (" + to_string(a.rows()) + ") is less than n ("
+                      + to_string(a.columns()) + ")");
         }
 
-        for (const std::vector<T>& v : a)
+        if (b.size() != a.rows())
         {
-                if (v.size() != m)
-                {
-                        error("Vector sizes are not equal, " + to_string(v.size()) + " != m (" + to_string(m) + ")");
-                }
+                error("Vector sizes are not equal, " + to_string(b.size()) + " != m (" + to_string(a.rows()) + ")");
         }
 }
 
@@ -164,37 +161,37 @@ void reflect(const HouseholderReflection<T>& hr, const std::span<T> x)
 }
 
 template <typename T>
-void solve_x(const std::vector<std::vector<T>>& a, std::vector<T>& b)
+void solve_x(const QrMatrix<T>& a, std::vector<T>& b)
 {
         using Signed = std::make_signed_t<std::size_t>;
 
-        const Signed n = a.size();
+        const Signed n = a.columns();
         ASSERT(n >= 1);
 
         // Back substitution.
         // a (upper triangular matrix) * x = b
 
-        b[n - 1] /= a[n - 1][n - 1];
+        b[n - 1] /= a[n - 1, n - 1];
         for (Signed k = n - 2; k >= 0; --k)
         {
                 for (Signed j = k + 1; j < n; ++j)
                 {
-                        b[k] -= a[j][k] * b[j];
+                        b[k] -= a[k, j] * b[j];
                 }
-                b[k] /= a[k][k];
+                b[k] /= a[k, k];
         }
 }
 }
 
 template <typename T>
-[[nodiscard]] std::vector<T> qr_solve(std::vector<std::vector<T>>& a_columns, std::vector<T>& b)
+[[nodiscard]] std::vector<T> qr_solve(QrMatrix<T>& a, std::vector<T>& b)
 {
         namespace impl = qr_implementation;
 
-        impl::check_size(a_columns, b);
+        impl::check_size(a, b);
 
-        const std::size_t n = a_columns.size();
-        const std::size_t m = b.size();
+        const std::size_t m = a.rows();
+        const std::size_t n = a.columns();
 
         impl::HouseholderReflection<T> hr;
 
@@ -204,18 +201,18 @@ template <typename T>
         for (std::size_t col = 0; col < max_col; ++col)
         {
                 hr.v.resize(m - col);
-                std::copy(a_columns[col].begin() + col, a_columns[col].end(), hr.v.begin());
+                std::ranges::copy(a.column(col).subspan(col), hr.v.begin());
                 impl::householder_reflection(hr);
 
-                a_columns[col][col] = hr.sigma;
+                a[col, col] = hr.sigma;
                 for (std::size_t j = col + 1; j < n; ++j)
                 {
-                        impl::reflect(hr, std::span(a_columns[j].begin() + col, a_columns[j].end()));
+                        impl::reflect(hr, std::span(a.column(j).subspan(col)));
                 }
                 impl::reflect(hr, std::span(b.begin() + col, b.end()));
         }
 
-        impl::solve_x(a_columns, b);
+        impl::solve_x(a, b);
 
         return {b.begin(), b.begin() + n};
 }
