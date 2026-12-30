@@ -33,6 +33,18 @@ class QrMatrix final
 
         std::vector<T> data_;
 
+        [[nodiscard]] std::size_t column_offset(const std::size_t c) const
+        {
+                ASSERT(c < columns_);
+                return c * rows_;
+        }
+
+        [[nodiscard]] std::size_t element_offset(const std::size_t r, const std::size_t c) const
+        {
+                ASSERT(r < rows_);
+                return column_offset(c) + r;
+        }
+
 public:
         QrMatrix(const std::size_t rows, const std::size_t columns)
                 : rows_(rows),
@@ -62,28 +74,24 @@ public:
 
         [[nodiscard]] std::span<const T> column(const std::size_t c) const
         {
-                ASSERT(c < columns_);
-
-                const auto iter = data_.cbegin() + c * rows_;
+                const auto iter = data_.cbegin() + column_offset(c);
                 return {iter, iter + rows_};
         }
 
         [[nodiscard]] std::span<T> column(const std::size_t c)
         {
-                ASSERT(c < columns_);
-
-                const auto iter = data_.begin() + c * rows_;
+                const auto iter = data_.begin() + column_offset(c);
                 return {iter, iter + rows_};
         }
 
         [[nodiscard]] const T& operator[](const std::size_t r, const std::size_t c) const
         {
-                return data_[c * rows_ + r];
+                return data_[element_offset(r, c)];
         }
 
         [[nodiscard]] T& operator[](const std::size_t r, const std::size_t c)
         {
-                return data_[c * rows_ + r];
+                return data_[element_offset(r, c)];
         }
 };
 }
