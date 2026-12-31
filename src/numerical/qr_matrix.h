@@ -94,4 +94,56 @@ public:
                 return data_[element_offset(r, c)];
         }
 };
+
+template <typename T>
+class QrVector final
+{
+        std::vector<T> data_;
+
+public:
+        explicit QrVector(const std::size_t rows)
+                : data_(rows)
+        {
+                if (data_.empty())
+                {
+                        error("Vector size error, size = 0");
+                }
+        }
+
+        explicit QrVector(const std::span<const T> data)
+                : data_(data.cbegin(), data.cend())
+        {
+                if (data_.empty())
+                {
+                        error("Vector size error, size = 0");
+                }
+        }
+
+        [[nodiscard]] std::size_t size() const
+        {
+                return data_.size();
+        }
+
+        [[nodiscard]] std::span<const T> data() const
+        {
+                return {data_.cbegin(), data_.cend()};
+        }
+
+        [[nodiscard]] std::span<T> data()
+        {
+                return {data_.begin(), data_.end()};
+        }
+
+        [[nodiscard]] const T& operator[](const std::size_t r) const
+        {
+                ASSERT(r < data_.size());
+                return data_[r];
+        }
+
+        [[nodiscard]] T& operator[](const std::size_t r)
+        {
+                ASSERT(r < data_.size());
+                return data_[r];
+        }
+};
 }

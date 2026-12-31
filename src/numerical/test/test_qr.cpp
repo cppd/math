@@ -80,10 +80,10 @@ QrMatrix<T> random_matrix(const std::size_t row, const std::size_t col, PCG& eng
 }
 
 template <typename T>
-std::vector<T> random_vector(const std::size_t size, PCG& engine)
+QrVector<T> random_vector(const std::size_t size, PCG& engine)
 {
         std::uniform_real_distribution<T> urd(-10, 10);
-        std::vector<T> res(size);
+        QrVector<T> res(size);
         for (std::size_t i = 0; i < size; ++i)
         {
                 res[i] = urd(engine);
@@ -92,7 +92,7 @@ std::vector<T> random_vector(const std::size_t size, PCG& engine)
 }
 
 template <typename T>
-std::vector<T> mul(const QrMatrix<T>& a, const std::vector<T>& b)
+QrVector<T> mul(const QrMatrix<T>& a, const QrVector<T>& b)
 {
         ASSERT(a.columns() == b.size());
 
@@ -101,7 +101,7 @@ std::vector<T> mul(const QrMatrix<T>& a, const std::vector<T>& b)
         ASSERT(rows > 0);
         ASSERT(cols > 0);
 
-        std::vector<T> res(rows);
+        QrVector<T> res(rows);
         for (std::size_t r = 0; r < rows; ++r)
         {
                 res[r] = 0;
@@ -168,12 +168,12 @@ template <typename T>
 void test_solve(const std::size_t size, const T precision, PCG& engine)
 {
         const QrMatrix<T> a = random_matrix<T>(size, size, engine);
-        const std::vector<T> b = random_vector<T>(size, engine);
+        const QrVector<T> b = random_vector<T>(size, engine);
 
-        const std::vector<T> x = [&]
+        const QrVector<T> x = [&]
         {
                 QrMatrix<T> as = a;
-                std::vector<T> bs = b;
+                QrVector<T> bs = b;
                 return qr_solve(as, bs);
         }();
 
@@ -183,14 +183,14 @@ void test_solve(const std::size_t size, const T precision, PCG& engine)
                       + ")");
         }
 
-        const std::vector<T> multiplied = mul(a, x);
+        const QrVector<T> multiplied = mul(a, x);
 
         for (std::size_t i = 0; i < size; ++i)
         {
                 if (!equal(multiplied[i], b[i], precision))
                 {
-                        error("Failed to solve:\nx = " + to_string(x) + "\nb = " + to_string(b)
-                              + "\na*x = " + to_string(multiplied));
+                        error("Failed to solve:\nx = " + to_string(x.data()) + "\nb = " + to_string(b.data())
+                              + "\na*x = " + to_string(multiplied.data()));
                 }
         }
 }
@@ -202,23 +202,23 @@ void test_solve_ls(const std::size_t size, const T precision, PCG& engine)
         const std::size_t m = 1000 * n;
 
         const QrMatrix<T> a = random_matrix<T>(m, n, engine);
-        const std::vector<T> x_truth = random_vector<T>(n, engine);
+        const QrVector<T> x_truth = random_vector<T>(n, engine);
 
-        const std::vector<T> b = [&]
+        const QrVector<T> b = [&]
         {
                 std::normal_distribution<T> nd(0, 1);
-                std::vector<T> res = mul(a, x_truth);
-                for (T& v : res)
+                QrVector<T> res = mul(a, x_truth);
+                for (T& v : res.data())
                 {
                         v += nd(engine);
                 }
                 return res;
         }();
 
-        const std::vector<T> x = [&]
+        const QrVector<T> x = [&]
         {
                 QrMatrix<T> as = a;
-                std::vector<T> bs = b;
+                QrVector<T> bs = b;
                 return qr_solve(as, bs);
         }();
 
@@ -231,7 +231,8 @@ void test_solve_ls(const std::size_t size, const T precision, PCG& engine)
         {
                 if (!equal(x_truth[i], x[i], precision))
                 {
-                        error("Failed to solve:\nx truth = " + to_string(x_truth) + "\nx = " + to_string(x));
+                        error("Failed to solve:\nx truth = " + to_string(x_truth.data())
+                              + "\nx = " + to_string(x.data()));
                 }
         }
 }

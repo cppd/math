@@ -41,9 +41,9 @@ template <typename T>
         static_assert(std::is_floating_point_v<T>);
 
         numerical::QrMatrix<T> a = utils::least_squares_a(points);
-        std::vector<T> b = utils::least_squares_b(points);
+        numerical::QrVector<T> b = utils::least_squares_b(points);
 
-        const std::vector<T> s = numerical::qr_solve(a, b);
+        const numerical::QrVector<T> s = numerical::qr_solve(a, b);
         ASSERT(s.size() == 2);
 
         return {
@@ -62,12 +62,13 @@ template <typename T>
         utils::check_breakpoints(breakpoints);
 
         numerical::QrMatrix<T> a = utils::least_squares_a(points, breakpoints);
-        std::vector<T> b = utils::least_squares_b(points);
+        numerical::QrVector<T> b = utils::least_squares_b(points);
 
-        std::vector<T> s = numerical::qr_solve(a, b);
+        numerical::QrVector<T> s = numerical::qr_solve(a, b);
         ASSERT(s.size() == breakpoints.size() + 1);
 
-        return s;
+        const auto data = s.data();
+        return {data.cbegin(), data.cend()};
 }
 
 template <typename T>

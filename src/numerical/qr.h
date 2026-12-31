@@ -90,7 +90,7 @@ void normalize_householder(std::vector<T>& v)
 }
 
 template <typename T>
-void check_size(const QrMatrix<T>& a, const std::vector<T>& b)
+void check_size(const QrMatrix<T>& a, const QrVector<T>& b)
 {
         if (a.columns() < 1)
         {
@@ -161,7 +161,7 @@ void reflect(const HouseholderReflection<T>& hr, const std::span<T> x)
 }
 
 template <typename T>
-void solve_x(const QrMatrix<T>& a, std::vector<T>& b)
+void solve_x(const QrMatrix<T>& a, QrVector<T>& b)
 {
         using Signed = std::make_signed_t<std::size_t>;
 
@@ -184,7 +184,7 @@ void solve_x(const QrMatrix<T>& a, std::vector<T>& b)
 }
 
 template <typename T>
-[[nodiscard]] std::vector<T> qr_solve(QrMatrix<T>& a, std::vector<T>& b)
+[[nodiscard]] QrVector<T> qr_solve(QrMatrix<T>& a, QrVector<T>& b)
 {
         namespace impl = qr_implementation;
 
@@ -207,13 +207,13 @@ template <typename T>
                 a[col, col] = hr.sigma;
                 for (std::size_t j = col + 1; j < n; ++j)
                 {
-                        impl::reflect(hr, std::span(a.column(j).subspan(col)));
+                        impl::reflect(hr, a.column(j).subspan(col));
                 }
-                impl::reflect(hr, std::span(b.begin() + col, b.end()));
+                impl::reflect(hr, b.data().subspan(col));
         }
 
         impl::solve_x(a, b);
 
-        return {b.begin(), b.begin() + n};
+        return QrVector<T>(b.data().subspan(0, n));
 }
 }

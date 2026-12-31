@@ -166,13 +166,12 @@ numerical::QrMatrix<T> least_squares_a(
 }
 
 template <typename T>
-std::vector<T> least_squares_b(const std::vector<numerical::Vector<2, T>>& points)
+numerical::QrVector<T> least_squares_b(const std::vector<numerical::Vector<2, T>>& points)
 {
-        std::vector<T> b;
-        b.reserve(points.size());
-        for (const numerical::Vector<2, T>& p : points)
+        numerical::QrVector<T> b(points.size());
+        for (std::size_t row = 0; row < points.size(); ++row)
         {
-                b.push_back(p[1]);
+                b[row] = points[row][1];
         }
         return b;
 }

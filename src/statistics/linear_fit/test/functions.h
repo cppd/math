@@ -20,7 +20,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <src/com/error.h>
 #include <src/statistics/linear_fit/linear_fit.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -34,8 +33,8 @@ class PiecewiseFunction final
 
 public:
         PiecewiseFunction(const std::vector<T>& breakpoints, const std::vector<T>& betas)
-                : breakpoints_(std::move(breakpoints)),
-                  betas_(std::move(betas))
+                : breakpoints_(breakpoints),
+                  betas_(betas)
         {
                 ASSERT(betas_.size() == breakpoints_.size() + 1);
         }
