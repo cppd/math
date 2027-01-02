@@ -512,6 +512,23 @@ template <std::size_t ROWS, std::size_t COLUMNS, typename T>
 }
 
 template <std::size_t N, typename T>
+[[nodiscard]] constexpr Matrix<N, N, T> symmetrize(const Matrix<N, N, T>& m)
+{
+        Matrix<N, N, T> res;
+        for (std::size_t r = 0; r < N; ++r)
+        {
+                res[r, r] = m[r, r];
+                for (std::size_t c = r + 1; c < N; ++c)
+                {
+                        const T avg = (m[r, c] + m[c, r]) / 2;
+                        res[r, c] = avg;
+                        res[c, r] = avg;
+                }
+        }
+        return res;
+}
+
+template <std::size_t N, typename T>
 inline constexpr Matrix<N, N, T> IDENTITY_MATRIX = make_diagonal_matrix<N, T>(1);
 
 using Matrix3d = Matrix<3, 3, double>;
