@@ -33,13 +33,29 @@ struct UpdateInfo final
         T position_stddev;
         T speed;
         T speed_stddev;
+};
 
-        std::optional<numerical::Matrix<2, 2, T>> predict_f;
-        std::optional<numerical::Vector<2, T>> predict_x;
-        std::optional<numerical::Matrix<2, 2, T>> predict_p;
+template <typename T>
+struct PredictInfo final
+{
+        numerical::Matrix<2, 2, T> f;
+        numerical::Vector<2, T> x;
+        numerical::Matrix<2, 2, T> p;
+};
 
-        numerical::Vector<2, T> update_x;
-        numerical::Matrix<2, 2, T> update_p;
+template <typename T>
+struct StateInfo final
+{
+        numerical::Vector<2, T> x;
+        numerical::Matrix<2, 2, T> p;
+};
+
+template <typename T>
+struct Update final
+{
+        UpdateInfo<T> info;
+        std::optional<PredictInfo<T>> predict;
+        StateInfo<T> state;
 };
 
 template <typename T>
@@ -50,7 +66,7 @@ public:
 
         virtual void reset() = 0;
 
-        [[nodiscard]] virtual std::optional<UpdateInfo<T>> update(const Measurements<T>& m) = 0;
+        [[nodiscard]] virtual std::optional<Update<T>> update(const Measurements<T>& m) = 0;
 
         [[nodiscard]] virtual const NormalizedSquared<T>& nees() const = 0;
 };

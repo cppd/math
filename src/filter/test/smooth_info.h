@@ -20,13 +20,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <src/filter/filters/filter.h>
 
 #include <cstddef>
+#include <optional>
 
 namespace ns::filter::test
 {
 template <std::size_t N, typename T>
-struct TimeUpdateDetails final
+struct SmoothInfo final
 {
         T time;
-        filters::UpdateDetails<N, T> details;
+        std::optional<filters::PredictInfo<N, T>> predict;
+        filters::StateInfo<N, T> state;
 };
 }

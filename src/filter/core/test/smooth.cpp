@@ -17,7 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "smooth.h"
 
-#include "time_update_info.h"
+#include "smooth_info.h"
 
 #include "view/point.h"
 
@@ -57,11 +57,9 @@ class Data final
         Container<T> time_;
 
 public:
-        void init(const TimeUpdateInfo<T>& info)
+        void init(const SmoothInfo<T>& info)
         {
-                ASSERT(!info.info.predict_f);
-                ASSERT(!info.info.predict_x);
-                ASSERT(!info.info.predict_p);
+                ASSERT(!info.predict);
 
                 predict_f_.clear();
                 predict_x_.clear();
@@ -73,22 +71,20 @@ public:
                 predict_f_.push_back(numerical::Matrix<N, N, T>(numerical::ZERO_MATRIX));
                 predict_x_.push_back(numerical::Vector<N, T>(0));
                 predict_p_.push_back(numerical::Matrix<N, N, T>(numerical::ZERO_MATRIX));
-                x_.push_back(info.info.update_x);
-                p_.push_back(info.info.update_p);
+                x_.push_back(info.state.x);
+                p_.push_back(info.state.p);
                 time_.push_back(info.time);
         }
 
-        void push(const TimeUpdateInfo<T>& info)
+        void push(const SmoothInfo<T>& info)
         {
-                ASSERT(info.info.predict_f);
-                ASSERT(info.info.predict_x);
-                ASSERT(info.info.predict_p);
+                ASSERT(info.predict);
 
-                predict_f_.push_back(*info.info.predict_f);
-                predict_x_.push_back(*info.info.predict_x);
-                predict_p_.push_back(*info.info.predict_p);
-                x_.push_back(info.info.update_x);
-                p_.push_back(info.info.update_p);
+                predict_f_.push_back(info.predict->f);
+                predict_x_.push_back(info.predict->x);
+                predict_p_.push_back(info.predict->p);
+                x_.push_back(info.state.x);
+                p_.push_back(info.state.p);
                 time_.push_back(info.time);
         }
 
@@ -133,14 +129,14 @@ public:
 };
 
 template <typename T>
-std::vector<view::Point<T>> copy_x_p(const std::vector<TimeUpdateInfo<T>>& info)
+std::vector<view::Point<T>> copy_x_p(const std::vector<SmoothInfo<T>>& info)
 {
         std::vector<view::Point<T>> res;
         res.reserve(info.size());
 
         for (std::size_t i = 0; i < info.size(); ++i)
         {
-                res.push_back(make_point(info[i].time, info[i].info.update_x, info[i].info.update_p));
+                res.push_back(make_point(info[i].time, info[i].state.x, info[i].state.p));
         }
 
         return res;
@@ -171,7 +167,7 @@ void smooth_first(const Data<N, T, Container>& data, std::vector<view::Point<T>>
 }
 
 template <typename T>
-std::vector<view::Point<T>> smooth_all_impl(const std::vector<TimeUpdateInfo<T>>& info)
+std::vector<view::Point<T>> smooth_all_impl(const std::vector<SmoothInfo<T>>& info)
 {
         ASSERT(!info.empty());
 
@@ -184,11 +180,7 @@ std::vector<view::Point<T>> smooth_all_impl(const std::vector<TimeUpdateInfo<T>>
 
         for (std::size_t i = 1; i < info.size(); ++i)
         {
-                const auto& p_f = info[i].info.predict_f;
-                const auto& p_x = info[i].info.predict_x;
-                const auto& p_p = info[i].info.predict_p;
-
-                if (!(p_f && p_x && p_p))
+                if (!info[i].predict)
                 {
                         smooth_all(data, res);
                         data.init(info[i]);
@@ -204,7 +196,7 @@ std::vector<view::Point<T>> smooth_all_impl(const std::vector<TimeUpdateInfo<T>>
 }
 
 template <typename T>
-std::vector<view::Point<T>> smooth_lag_impl(const std::vector<TimeUpdateInfo<T>>& info, const unsigned lag)
+std::vector<view::Point<T>> smooth_lag_impl(const std::vector<SmoothInfo<T>>& info, const unsigned lag)
 {
         ASSERT(!info.empty());
         ASSERT(lag > 0);
@@ -218,11 +210,7 @@ std::vector<view::Point<T>> smooth_lag_impl(const std::vector<TimeUpdateInfo<T>>
 
         for (std::size_t i = 1; i < info.size(); ++i)
         {
-                const auto& p_f = info[i].info.predict_f;
-                const auto& p_x = info[i].info.predict_x;
-                const auto& p_p = info[i].info.predict_p;
-
-                if (!(p_f && p_x && p_p))
+                if (!info[i].predict)
                 {
                         smooth_all(data, res);
                         data.init(info[i]);
@@ -248,7 +236,7 @@ std::vector<view::Point<T>> smooth_lag_impl(const std::vector<TimeUpdateInfo<T>>
 }
 
 template <typename T>
-std::vector<view::Point<T>> smooth_all(const std::vector<TimeUpdateInfo<T>>& info)
+std::vector<view::Point<T>> smooth_all(const std::vector<SmoothInfo<T>>& info)
 {
         if (info.empty())
         {
@@ -259,7 +247,7 @@ std::vector<view::Point<T>> smooth_all(const std::vector<TimeUpdateInfo<T>>& inf
 }
 
 template <typename T>
-std::vector<view::Point<T>> smooth_lag(const std::vector<TimeUpdateInfo<T>>& info, const unsigned lag)
+std::vector<view::Point<T>> smooth_lag(const std::vector<SmoothInfo<T>>& info, const unsigned lag)
 {
         if (info.empty())
         {
@@ -274,9 +262,9 @@ std::vector<view::Point<T>> smooth_lag(const std::vector<TimeUpdateInfo<T>>& inf
         return smooth_lag_impl(info, lag);
 }
 
-#define INSTANTIATION(T)                                                                        \
-        template std::vector<view::Point<T>> smooth_all(const std::vector<TimeUpdateInfo<T>>&); \
-        template std::vector<view::Point<T>> smooth_lag(const std::vector<TimeUpdateInfo<T>>&, unsigned);
+#define INSTANTIATION(T)                                                                    \
+        template std::vector<view::Point<T>> smooth_all(const std::vector<SmoothInfo<T>>&); \
+        template std::vector<view::Point<T>> smooth_lag(const std::vector<SmoothInfo<T>>&, unsigned);
 
 INSTANTIATION(float)
 INSTANTIATION(double)

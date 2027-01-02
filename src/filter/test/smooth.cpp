@@ -17,7 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "smooth.h"
 
-#include "time_update_details.h"
+#include "smooth_info.h"
 
 #include "view/point.h"
 
@@ -47,11 +47,9 @@ class Data final
         Container<T> time_;
 
 public:
-        void init(const TimeUpdateDetails<N, T>& details)
+        void init(const SmoothInfo<N, T>& details)
         {
-                ASSERT(!details.details.predict_f);
-                ASSERT(!details.details.predict_x);
-                ASSERT(!details.details.predict_p);
+                ASSERT(!details.predict);
 
                 predict_f_.clear();
                 predict_x_.clear();
@@ -63,22 +61,20 @@ public:
                 predict_f_.push_back(numerical::Matrix<N, N, T>(numerical::ZERO_MATRIX));
                 predict_x_.push_back(numerical::Vector<N, T>(0));
                 predict_p_.push_back(numerical::Matrix<N, N, T>(numerical::ZERO_MATRIX));
-                x_.push_back(details.details.update_x);
-                p_.push_back(details.details.update_p);
+                x_.push_back(details.state.x);
+                p_.push_back(details.state.p);
                 time_.push_back(details.time);
         }
 
-        void push(const TimeUpdateDetails<N, T>& details)
+        void push(const SmoothInfo<N, T>& details)
         {
-                ASSERT(details.details.predict_f);
-                ASSERT(details.details.predict_x);
-                ASSERT(details.details.predict_p);
+                ASSERT(details.predict);
 
-                predict_f_.push_back(*details.details.predict_f);
-                predict_x_.push_back(*details.details.predict_x);
-                predict_p_.push_back(*details.details.predict_p);
-                x_.push_back(details.details.update_x);
-                p_.push_back(details.details.update_p);
+                predict_f_.push_back(details.predict->f);
+                predict_x_.push_back(details.predict->x);
+                predict_p_.push_back(details.predict->p);
+                x_.push_back(details.state.x);
+                p_.push_back(details.state.p);
                 time_.push_back(details.time);
         }
 
@@ -149,7 +145,7 @@ view::Point<2, T> make_point(
 
 template <std::size_t N, typename T, std::size_t ORDER>
 std::vector<view::Point<2, T>> copy_x_p(
-        const std::vector<TimeUpdateDetails<N, T>>& details,
+        const std::vector<SmoothInfo<N, T>>& details,
         const filters::FilterPosition<2, T, ORDER>& filter)
 {
         std::vector<view::Point<2, T>> res;
@@ -157,8 +153,7 @@ std::vector<view::Point<2, T>> copy_x_p(
 
         for (std::size_t i = 0; i < details.size(); ++i)
         {
-                res.push_back(
-                        make_point(details[i].time, details[i].details.update_x, details[i].details.update_p, filter));
+                res.push_back(make_point(details[i].time, details[i].state.x, details[i].state.p, filter));
         }
 
         return res;
@@ -197,7 +192,7 @@ void smooth_first(
 template <std::size_t N, typename T, std::size_t ORDER>
 std::vector<view::Point<2, T>> smooth_all_impl(
         const filters::FilterPosition<2, T, ORDER>& filter,
-        const std::vector<TimeUpdateDetails<N, T>>& details)
+        const std::vector<SmoothInfo<N, T>>& details)
 {
         static_assert(N >= 2);
         static_assert((N % 2) == 0);
@@ -213,11 +208,7 @@ std::vector<view::Point<2, T>> smooth_all_impl(
 
         for (std::size_t i = 1; i < details.size(); ++i)
         {
-                const auto& p_f = details[i].details.predict_f;
-                const auto& p_x = details[i].details.predict_x;
-                const auto& p_p = details[i].details.predict_p;
-
-                if (!(p_f && p_x && p_p))
+                if (!details[i].predict)
                 {
                         smooth_all(data, filter, res);
                         data.init(details[i]);
@@ -236,7 +227,7 @@ std::vector<view::Point<2, T>> smooth_all_impl(
 template <std::size_t N, typename T, std::size_t ORDER>
 std::vector<view::Point<2, T>> smooth_lag_impl(
         const filters::FilterPosition<2, T, ORDER>& filter,
-        const std::vector<TimeUpdateDetails<N, T>>& details,
+        const std::vector<SmoothInfo<N, T>>& details,
         const unsigned lag)
 {
         static_assert(N >= 2);
@@ -253,11 +244,7 @@ std::vector<view::Point<2, T>> smooth_lag_impl(
 
         for (std::size_t i = 1; i < details.size(); ++i)
         {
-                const auto& p_f = details[i].details.predict_f;
-                const auto& p_x = details[i].details.predict_x;
-                const auto& p_p = details[i].details.predict_p;
-
-                if (!(p_f && p_x && p_p))
+                if (!details[i].predict)
                 {
                         smooth_all(data, filter, res);
                         data.init(details[i]);
@@ -285,7 +272,7 @@ std::vector<view::Point<2, T>> smooth_lag_impl(
 template <std::size_t N, typename T, std::size_t ORDER>
 std::vector<view::Point<2, T>> smooth_all(
         const filters::FilterPosition<2, T, ORDER>& filter,
-        const std::vector<TimeUpdateDetails<N, T>>& details)
+        const std::vector<SmoothInfo<N, T>>& details)
 {
         static_assert(N >= 2);
         static_assert((N % 2) == 0);
@@ -301,7 +288,7 @@ std::vector<view::Point<2, T>> smooth_all(
 template <std::size_t N, typename T, std::size_t ORDER>
 std::vector<view::Point<2, T>> smooth_lag(
         const filters::FilterPosition<2, T, ORDER>& filter,
-        const std::vector<TimeUpdateDetails<N, T>>& details,
+        const std::vector<SmoothInfo<N, T>>& details,
         const unsigned lag)
 {
         static_assert(N >= 2);
@@ -320,12 +307,11 @@ std::vector<view::Point<2, T>> smooth_lag(
         return smooth_lag_impl(filter, details, lag);
 }
 
-#define TEMPLATE_N(T, ORDER, N)                                                                                \
-        template std::vector<view::Point<2, T>> smooth_all(                                                    \
-                const filters::FilterPosition<2, T, (ORDER)>&, const std::vector<TimeUpdateDetails<(N), T>>&); \
-        template std::vector<view::Point<2, T>> smooth_lag(                                                    \
-                const filters::FilterPosition<2, T, (ORDER)>&, const std::vector<TimeUpdateDetails<(N), T>>&,  \
-                unsigned);
+#define TEMPLATE_N(T, ORDER, N)                                                                         \
+        template std::vector<view::Point<2, T>> smooth_all(                                             \
+                const filters::FilterPosition<2, T, (ORDER)>&, const std::vector<SmoothInfo<(N), T>>&); \
+        template std::vector<view::Point<2, T>> smooth_lag(                                             \
+                const filters::FilterPosition<2, T, (ORDER)>&, const std::vector<SmoothInfo<(N), T>>&, unsigned);
 
 #define TEMPLATE(T)         \
         TEMPLATE_N(T, 0, 2) \

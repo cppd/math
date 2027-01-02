@@ -86,14 +86,14 @@ class Impl final : public Filter<T>
                 return true;
         }
 
-        [[nodiscard]] std::optional<UpdateInfo<T>> update(const Measurements<T>& m) override
+        [[nodiscard]] std::optional<Update<T>> update(const Measurements<T>& m) override
         {
                 if (!(m.position || m.speed))
                 {
                         return std::nullopt;
                 }
 
-                PredictInfo<T> predict;
+                std::optional<PredictInfo<T>> predict;
 
                 if (!last_time_ || !(m.time - *last_time_ < reset_dt_))
                 {
@@ -108,9 +108,7 @@ class Impl final : public Filter<T>
                         const T dt = m.time - *last_time_;
                         ASSERT(dt >= 0);
                         last_time_ = m.time;
-                        predict.f = filter_->predict(dt, noise_model_, fading_memory_alpha_);
-                        predict.x = filter_->position_speed();
-                        predict.p = filter_->position_speed_p();
+                        predict = filter_->predict(dt, noise_model_, fading_memory_alpha_);
                         filter_update(filter_.get(), m, gate_);
                 }
 

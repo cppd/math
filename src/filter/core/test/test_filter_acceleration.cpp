@@ -155,10 +155,10 @@ std::vector<view::Point<T>> test_filter(
 
                 res.push_back({
                         .time = m.time,
-                        .position = update->position,
-                        .position_stddev = update->position_stddev,
-                        .speed = update->speed,
-                        .speed_stddev = update->speed_stddev,
+                        .position = update->info.position,
+                        .position_stddev = update->info.position_stddev,
+                        .speed = update->info.speed,
+                        .speed_stddev = update->info.speed_stddev,
                 });
         }
 

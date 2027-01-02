@@ -176,7 +176,11 @@ void update_positions(const filters::Measurements<2, T>& m, Filters<T>* const fi
                                 continue;
                         }
                         f.view_filter.points.push_back(view_point(m.time, info->info));
-                        f.update_details.push_back({.time = m.time, .details = info->details});
+                        f.update_details.push_back({
+                                .time = m.time,
+                                .predict = info->predict,
+                                .state = info->state,
+                        });
                 }
         };
 

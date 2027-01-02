@@ -59,12 +59,10 @@ class Position final : public FilterPosition<N, T, ORDER>
 
         void check_time(T time) const;
 
-        [[nodiscard]] UpdateInfoPosition<N, T, ORDER> update_info(
-                const auto& predict_f,
-                const auto& predict_x,
-                const auto& predict_p) const;
+        [[nodiscard]] UpdatePosition<N, T, ORDER> update_info(
+                const std::optional<PredictInfo<N * (1 + ORDER), T>>& predict) const;
 
-        [[nodiscard]] std::optional<UpdateInfoPosition<N, T, ORDER>> init(const Measurements<N, T>& m);
+        [[nodiscard]] std::optional<UpdatePosition<N, T, ORDER>> init(const Measurements<N, T>& m);
 
 public:
         Position(
@@ -76,7 +74,7 @@ public:
                 T fading_memory_alpha,
                 std::unique_ptr<F<N, T>>&& filter);
 
-        [[nodiscard]] std::optional<UpdateInfoPosition<N, T, ORDER>> update(const Measurements<N, T>& m) override;
+        [[nodiscard]] std::optional<UpdatePosition<N, T, ORDER>> update(const Measurements<N, T>& m) override;
 
         [[nodiscard]] std::string consistency_string() const override;
 
@@ -138,10 +136,8 @@ void Position<N, T, ORDER, F>::check_time(const T time) const
 }
 
 template <std::size_t N, typename T, std::size_t ORDER, template <std::size_t, typename> typename F>
-UpdateInfoPosition<N, T, ORDER> Position<N, T, ORDER, F>::update_info(
-        const auto& predict_f,
-        const auto& predict_x,
-        const auto& predict_p) const
+UpdatePosition<N, T, ORDER> Position<N, T, ORDER, F>::update_info(
+        const std::optional<PredictInfo<N * (1 + ORDER), T>>& predict) const
 {
         T speed = 0;
         T speed_p = 0;
@@ -152,7 +148,7 @@ UpdateInfoPosition<N, T, ORDER> Position<N, T, ORDER, F>::update_info(
                 speed_p = filter_->speed_p();
         }
 
-        return UpdateInfoPosition<N, T, ORDER>{
+        return UpdatePosition<N, T, ORDER>{
                 .info =
                         {
                                .position = filter_->position(),
@@ -160,19 +156,13 @@ UpdateInfoPosition<N, T, ORDER> Position<N, T, ORDER, F>::update_info(
                                .speed = speed,
                                .speed_p = speed_p,
                                },
-                .details =
-                        {
-                               .predict_f = predict_f,
-                               .predict_x = predict_x,
-                               .predict_p = predict_p,
-                               .update_x = filter_->x(),
-                               .update_p = filter_->p(),
-                               },
+                .predict = predict,
+                .state = {.x = filter_->x(), .p = filter_->p()},
         };
 }
 
 template <std::size_t N, typename T, std::size_t ORDER, template <std::size_t, typename> typename F>
-std::optional<UpdateInfoPosition<N, T, ORDER>> Position<N, T, ORDER, F>::init(const Measurements<N, T>& m)
+std::optional<UpdatePosition<N, T, ORDER>> Position<N, T, ORDER, F>::init(const Measurements<N, T>& m)
 {
         if constexpr (std::is_same_v<F<N, T>, Filter0<N, T>>)
         {
@@ -186,11 +176,11 @@ std::optional<UpdateInfoPosition<N, T, ORDER>> Position<N, T, ORDER, F>::init(co
         last_predict_time_ = m.time;
         last_update_time_ = m.time;
 
-        return update_info(std::nullopt, std::nullopt, std::nullopt);
+        return update_info(std::nullopt);
 }
 
 template <std::size_t N, typename T, std::size_t ORDER, template <std::size_t, typename> typename F>
-std::optional<UpdateInfoPosition<N, T, ORDER>> Position<N, T, ORDER, F>::update(const Measurements<N, T>& m)
+std::optional<UpdatePosition<N, T, ORDER>> Position<N, T, ORDER, F>::update(const Measurements<N, T>& m)
 {
         check_time(m.time);
 
@@ -204,9 +194,7 @@ std::optional<UpdateInfoPosition<N, T, ORDER>> Position<N, T, ORDER, F>::update(
                 return init(m);
         }
 
-        const auto predict_f = filter_->predict(m.time - *last_predict_time_, noise_model_, fading_memory_alpha_);
-        const auto predict_x = filter_->x();
-        const auto predict_p = filter_->p();
+        const auto predict = filter_->predict(m.time - *last_predict_time_, noise_model_, fading_memory_alpha_);
         last_predict_time_ = m.time;
 
         update_nees(*filter_, m.true_data, nees_);
@@ -214,7 +202,7 @@ std::optional<UpdateInfoPosition<N, T, ORDER>> Position<N, T, ORDER, F>::update(
         const auto update = filter_->update(m.position->value, *m.position->variance, gate_);
         if (update.gate)
         {
-                return update_info(predict_f, predict_x, predict_p);
+                return update_info(predict);
         }
         const T update_dt = m.time - *last_update_time_;
         last_update_time_ = m.time;
@@ -224,7 +212,7 @@ std::optional<UpdateInfoPosition<N, T, ORDER>> Position<N, T, ORDER, F>::update(
                 update_nis(update, nis_);
         }
 
-        return update_info(predict_f, predict_x, predict_p);
+        return update_info(predict);
 }
 
 template <std::size_t N, typename T, std::size_t ORDER, template <std::size_t, typename> typename F>

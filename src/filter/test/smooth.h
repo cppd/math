@@ -17,7 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "time_update_details.h"
+#include "smooth_info.h"
 
 #include "view/point.h"
 
@@ -31,11 +31,11 @@ namespace ns::filter::test
 template <std::size_t N, typename T, std::size_t ORDER>
 [[nodiscard]] std::vector<view::Point<2, T>> smooth_all(
         const filters::FilterPosition<2, T, ORDER>& filter,
-        const std::vector<TimeUpdateDetails<N, T>>& details);
+        const std::vector<SmoothInfo<N, T>>& details);
 
 template <std::size_t N, typename T, std::size_t ORDER>
 [[nodiscard]] std::vector<view::Point<2, T>> smooth_lag(
         const filters::FilterPosition<2, T, ORDER>& filter,
-        const std::vector<TimeUpdateDetails<N, T>>& details,
+        const std::vector<SmoothInfo<N, T>>& details,
         unsigned lag);
 }

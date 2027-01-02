@@ -82,7 +82,7 @@ void filter_reset(
 }
 
 template <typename Filter>
-PredictInfo<typename Filter::Type> filter_predict(
+std::optional<PredictInfo<typename Filter::Type>> filter_predict(
         Filter* const filter,
         const typename Filter::Type dt,
         const NoiseModel<typename Filter::Type>& noise_model,
@@ -95,11 +95,7 @@ PredictInfo<typename Filter::Type> filter_predict(
         }
         else
         {
-                PredictInfo<typename Filter::Type> predict;
-                predict.f = filter->predict(dt, noise_model, fading_memory_alpha);
-                predict.x = filter->position_speed();
-                predict.p = filter->position_speed_p();
-                return predict;
+                return filter->predict(dt, noise_model, fading_memory_alpha);
         }
 }
 
@@ -125,7 +121,7 @@ class Impl final : public Filter<typename F::Type>
                 last_time_.reset();
         }
 
-        [[nodiscard]] std::optional<UpdateInfo<T>> update(const Measurements<T>& m) override
+        [[nodiscard]] std::optional<Update<T>> update(const Measurements<T>& m) override
         {
                 if (!(m.position || m.speed))
                 {
@@ -147,12 +143,9 @@ class Impl final : public Filter<typename F::Type>
                 ASSERT(dt >= 0);
                 last_time_ = m.time;
 
-                const PredictInfo<T> predict = filter_predict(filter_.get(), dt, noise_model_, fading_memory_alpha_);
+                const auto predict = filter_predict(filter_.get(), dt, noise_model_, fading_memory_alpha_);
 
-                if (!filter_update(filter_.get(), m, gate_))
-                {
-                        return std::nullopt;
-                }
+                filter_update(filter_.get(), m, gate_);
 
                 nees_.add(
                         numerical::Vector<2, T>(m.true_position, m.true_speed) - filter_->position_speed(),

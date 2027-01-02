@@ -39,21 +39,26 @@ struct UpdateInfo final
 };
 
 template <std::size_t N, typename T>
-struct UpdateDetails final
+struct PredictInfo final
 {
-        std::optional<numerical::Matrix<N, N, T>> predict_f;
-        std::optional<numerical::Vector<N, T>> predict_x;
-        std::optional<numerical::Matrix<N, N, T>> predict_p;
+        numerical::Matrix<N, N, T> f;
+        numerical::Vector<N, T> x;
+        numerical::Matrix<N, N, T> p;
+};
 
-        numerical::Vector<N, T> update_x;
-        numerical::Matrix<N, N, T> update_p;
+template <std::size_t N, typename T>
+struct StateInfo final
+{
+        numerical::Vector<N, T> x;
+        numerical::Matrix<N, N, T> p;
 };
 
 template <std::size_t N, typename T, std::size_t ORDER>
-struct UpdateInfoPosition final
+struct UpdatePosition final
 {
         UpdateInfo<N, T> info;
-        UpdateDetails<N * (1 + ORDER), T> details;
+        std::optional<PredictInfo<N * (1 + ORDER), T>> predict;
+        StateInfo<N * (1 + ORDER), T> state;
 };
 
 template <std::size_t N, typename T, std::size_t ORDER>
@@ -65,7 +70,7 @@ private:
 public:
         virtual ~FilterPosition() = default;
 
-        [[nodiscard]] virtual std::optional<UpdateInfoPosition<N, T, ORDER>> update(const Measurements<N, T>& m) = 0;
+        [[nodiscard]] virtual std::optional<UpdatePosition<N, T, ORDER>> update(const Measurements<N, T>& m) = 0;
 
         [[nodiscard]] virtual std::string consistency_string() const = 0;
 

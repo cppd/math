@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 #include <src/filter/core/update_info.h>
+#include <src/filter/filters/filter.h>
 #include <src/filter/filters/noise_model.h>
 #include <src/numerical/matrix.h>
 #include <src/numerical/vector.h>
@@ -36,7 +37,7 @@ public:
 
         virtual void reset(const numerical::Vector<N, T>& position, const numerical::Vector<N, T>& variance) = 0;
 
-        virtual numerical::Matrix<N, N, T> predict(T dt, const NoiseModel<T>& noise_model, T fading_memory_alpha) = 0;
+        virtual PredictInfo<N, T> predict(T dt, const NoiseModel<T>& noise_model, T fading_memory_alpha) = 0;
 
         [[nodiscard]] virtual core::UpdateInfo<N, T> update(
                 const numerical::Vector<N, T>& position,

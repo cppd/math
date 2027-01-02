@@ -18,7 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "distribution.h"
 #include "measurements.h"
 #include "smooth.h"
-#include "time_update_info.h"
+#include "smooth_info.h"
 
 #include "filters/filter.h"
 #include "filters/filter_info.h"
@@ -58,7 +58,8 @@ constexpr T DATA_CONNECT_INTERVAL = 10;
 template <typename T>
 struct TestResult final
 {
-        std::vector<TimeUpdateInfo<T>> result;
+        std::vector<view::Point<T>> points;
+        std::vector<SmoothInfo<T>> smooth;
         Distribution<T> distribution;
         NormalizedSquared<T> nees;
 };
@@ -93,11 +94,24 @@ std::vector<Measurements<T>> reset_v(const std::vector<Measurements<T>>& measure
 }
 
 template <typename T>
+view::Point<T> view_point(const T time, const filters::UpdateInfo<T>& info)
+{
+        return {
+                .time = time,
+                .position = info.position,
+                .position_stddev = info.position_stddev,
+                .speed = info.speed,
+                .speed_stddev = info.speed_stddev,
+        };
+}
+
+template <typename T>
 TestResult<T> test_filter(filters::Filter<T>* const filter, const std::vector<Measurements<T>>& measurements)
 {
         filter->reset();
 
-        std::vector<TimeUpdateInfo<T>> result;
+        std::vector<view::Point<T>> points;
+        std::vector<SmoothInfo<T>> smooth;
         Distribution<T> distribution;
 
         for (const Measurements<T>& m : measurements)
@@ -107,28 +121,17 @@ TestResult<T> test_filter(filters::Filter<T>* const filter, const std::vector<Me
                 {
                         continue;
                 }
-                result.push_back({.time = m.time, .info = *update});
-                distribution.add(update->position - m.true_position, update->position_stddev);
+                points.push_back(view_point(m.time, update->info));
+                smooth.push_back({.time = m.time, .predict = update->predict, .state = update->state});
+                distribution.add(update->info.position - m.true_position, update->info.position_stddev);
         }
 
-        return {.result = result, .distribution = distribution, .nees = filter->nees()};
-}
-
-template <typename T>
-std::vector<view::Point<T>> view_points(const std::vector<TimeUpdateInfo<T>>& info)
-{
-        std::vector<view::Point<T>> res;
-        res.reserve(info.size());
-        for (const TimeUpdateInfo<T>& r : info)
-        {
-                res.push_back(
-                        {.time = r.time,
-                         .position = r.info.position,
-                         .position_stddev = r.info.position_stddev,
-                         .speed = r.info.speed,
-                         .speed_stddev = r.info.speed_stddev});
-        }
-        return res;
+        return {
+                .points = points,
+                .smooth = smooth,
+                .distribution = distribution,
+                .nees = filter->nees(),
+        };
 }
 
 template <typename T>
@@ -149,7 +152,7 @@ void test_impl(
         const TestResult<T> result_x = test_filter(filter.get(), reset_v(measurements));
 
         {
-                const auto& info = result_x.result.back().info;
+                const auto& info = result_x.points.back();
                 compare(info.position_stddev, expected_stddev_x, precision_x);
                 compare(measurements.back().true_position, info.position, stddev_count * info.position_stddev);
         }
@@ -161,15 +164,15 @@ void test_impl(
 
         result_x.distribution.check(expected_distribution);
 
-        const std::vector<view::Point<T>> smooth_view_points_x_all = smooth_all(result_x.result);
-        const std::vector<view::Point<T>> smooth_view_points_x_lag = smooth_lag(result_x.result, SMOOTH_LAG);
+        const std::vector<view::Point<T>> smooth_view_points_x_all = smooth_all(result_x.smooth);
+        const std::vector<view::Point<T>> smooth_view_points_x_lag = smooth_lag(result_x.smooth, SMOOTH_LAG);
 
         //
 
         const TestResult<T> result_xv = test_filter(filter.get(), measurements);
 
         {
-                const auto& info = result_xv.result.back().info;
+                const auto& info = result_xv.points.back();
                 compare(info.position_stddev, expected_stddev_xv, precision_xv);
                 compare(measurements.back().true_position, info.position, stddev_count * info.position_stddev);
         }
@@ -179,16 +182,16 @@ void test_impl(
                 error("NEES XV; " + result_xv.nees.check_string());
         }
 
-        const std::vector<view::Point<T>> smooth_view_points_xv_all = smooth_all(result_xv.result);
-        const std::vector<view::Point<T>> smooth_view_points_xv_lag = smooth_lag(result_xv.result, SMOOTH_LAG);
+        const std::vector<view::Point<T>> smooth_view_points_xv_all = smooth_all(result_xv.smooth);
+        const std::vector<view::Point<T>> smooth_view_points_xv_lag = smooth_lag(result_xv.smooth, SMOOTH_LAG);
 
         //
 
         view::write(
                 name, annotation, measurements, DATA_CONNECT_INTERVAL<T>,
                 {
-                        view::Filter<T>("Position", color::RGB8(128, 0, 0), view_points(result_x.result)),
-                        view::Filter<T>("Speed", color::RGB8(0, 128, 0), view_points(result_xv.result)),
+                        view::Filter<T>("Position", color::RGB8(128, 0, 0), result_x.points),
+                        view::Filter<T>("Speed", color::RGB8(0, 128, 0), result_xv.points),
                         view::Filter<T>("Smooth All Position", color::RGB8(0, 170, 0), smooth_view_points_x_all),
                         view::Filter<T>("Smooth All Speed", color::RGB8(0, 200, 0), smooth_view_points_xv_all),
                         view::Filter<T>("Smooth Lag Position", color::RGB8(200, 0, 255), smooth_view_points_x_lag),

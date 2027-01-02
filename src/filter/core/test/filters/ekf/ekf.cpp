@@ -22,6 +22,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <src/com/error.h>
 #include <src/filter/core/ekf.h>
+#include <src/filter/core/test/filters/filter.h>
 #include <src/filter/core/test/filters/noise_model.h>
 #include <src/numerical/matrix.h>
 #include <src/numerical/vector.h>
@@ -69,8 +70,7 @@ class Filter final : public FilterEkf<T, H_INFINITY>
                 filter_.emplace(x, p);
         }
 
-        numerical::Matrix<2, 2, T> predict(const T dt, const NoiseModel<T>& noise_model, const T fading_memory_alpha)
-                override
+        PredictInfo<T> predict(const T dt, const NoiseModel<T>& noise_model, const T fading_memory_alpha) override
         {
                 ASSERT(filter_);
 
@@ -87,7 +87,11 @@ class Filter final : public FilterEkf<T, H_INFINITY>
                         },
                         model::q(dt, noise_model), fading_memory_alpha);
 
-                return f;
+                return {
+                        .f = f,
+                        .x = position_speed(),
+                        .p = position_speed_p(),
+                };
         }
 
         void update_position(const T position, const T position_variance, const std::optional<T> gate) override

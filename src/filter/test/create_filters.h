@@ -17,7 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "time_update_details.h"
+#include "smooth_info.h"
 
 #include "view/write.h"
 
@@ -38,7 +38,7 @@ struct TestFilterPosition final
         view::Filter<N, T> view_filter;
         view::Filter<N, T> view_filter_smooth_all;
         view::Filter<N, T> view_filter_smooth_lag;
-        std::vector<TimeUpdateDetails<N * (1 + ORDER), T>> update_details;
+        std::vector<SmoothInfo<N * (1 + ORDER), T>> update_details;
 
         TestFilterPosition(
                 std::unique_ptr<filters::FilterPosition<N, T, ORDER>>&& filter,

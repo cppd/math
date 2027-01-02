@@ -17,7 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "time_update_info.h"
+#include "smooth_info.h"
 
 #include "view/point.h"
 
@@ -26,8 +26,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 namespace ns::filter::core::test
 {
 template <typename T>
-std::vector<view::Point<T>> smooth_all(const std::vector<TimeUpdateInfo<T>>& info);
+std::vector<view::Point<T>> smooth_all(const std::vector<SmoothInfo<T>>& info);
 
 template <typename T>
-std::vector<view::Point<T>> smooth_lag(const std::vector<TimeUpdateInfo<T>>& info, unsigned lag);
+std::vector<view::Point<T>> smooth_lag(const std::vector<SmoothInfo<T>>& info, unsigned lag);
 }

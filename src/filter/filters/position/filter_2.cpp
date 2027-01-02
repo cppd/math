@@ -26,6 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <src/filter/core/ekf.h>
 #include <src/filter/core/update_info.h>
 #include <src/filter/filters/com/utility.h>
+#include <src/filter/filters/filter.h>
 #include <src/filter/filters/noise_model.h>
 #include <src/filter/settings/instantiation.h>
 #include <src/numerical/matrix.h>
@@ -60,10 +61,8 @@ class FilterImpl final : public Filter2<N, T>
                 filter_.emplace(model::x(position, init), model::p(variance, init));
         }
 
-        numerical::Matrix<3 * N, 3 * N, T> predict(
-                const T dt,
-                const NoiseModel<T>& noise_model,
-                const T fading_memory_alpha) override
+        PredictInfo<3 * N, T> predict(const T dt, const NoiseModel<T>& noise_model, const T fading_memory_alpha)
+                override
         {
                 ASSERT(filter_);
                 ASSERT(com::check_dt(dt));
@@ -81,7 +80,11 @@ class FilterImpl final : public Filter2<N, T>
                         },
                         model::q<N, T>(dt, noise_model), fading_memory_alpha);
 
-                return f;
+                return {
+                        .f = f,
+                        .x = x(),
+                        .p = p(),
+                };
         }
 
         [[nodiscard]] core::UpdateInfo<N, T> update(
