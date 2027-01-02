@@ -145,6 +145,7 @@ public:
                         const T factor = square(fading_memory_alpha);
                         p_ = factor * covariance + q;
                 }
+                p_ = numerical::symmetrize(p_);
 
                 check_x_p("EKF predict", x_, p_);
         }
@@ -196,6 +197,7 @@ public:
 
                 const numerical::Matrix<N, N, T> i_kh = numerical::IDENTITY_MATRIX<N, T> - k * hjx;
                 p_ = i_kh * p_ * i_kh.transposed() + k * r * k.transposed();
+                p_ = numerical::symmetrize(p_);
 
                 check_x_p("EKF update", x_, p_);
 
@@ -258,6 +260,7 @@ public:
 
                 const numerical::Matrix<N, N, T> i_kh = numerical::IDENTITY_MATRIX<N, T> - k * hjx;
                 p_ = i_kh * p_ * i_kh.transposed() + k * r * k.transposed();
+                p_ = numerical::symmetrize(p_);
 
                 check_x_p("EKF H INFINITY update", x_, p_);
 

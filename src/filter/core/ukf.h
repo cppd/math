@@ -121,6 +121,7 @@ public:
 
                 std::tie(x_, p_) =
                         unscented_transform(sigmas_f_, sigma_points_.wm(), sigma_points_.wc(), q, fading_memory_alpha);
+                p_ = numerical::symmetrize(p_);
 
                 check_x_p("UKF predict", x_, p_);
         }
@@ -173,6 +174,7 @@ public:
 
                 x_ = add_x(x_, k * residual);
                 p_ = p_ - p_xz * k.transposed();
+                p_ = numerical::symmetrize(p_);
 
                 check_x_p("UKF update", x_, p_);
 

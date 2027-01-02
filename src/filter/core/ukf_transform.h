@@ -52,6 +52,18 @@ template <std::size_t N, typename T, std::size_t COUNT>
         return res;
 }
 
+template <std::size_t N, typename T>
+void make_symmetric_from_upper_triangle(numerical::Matrix<N, N, T>& m)
+{
+        for (std::size_t r = 0; r < N; ++r)
+        {
+                for (std::size_t c = r + 1; c < N; ++c)
+                {
+                        m[c, r] = m[r, c];
+                }
+        }
+}
+
 template <std::size_t N, typename T, std::size_t COUNT>
 [[nodiscard]] numerical::Matrix<N, N, T> covariance(
         const std::array<numerical::Vector<N, T>, COUNT>& points,
@@ -64,12 +76,13 @@ template <std::size_t N, typename T, std::size_t COUNT>
                 const numerical::Vector<N, T> v = points[i] - mean;
                 for (std::size_t r = 0; r < N; ++r)
                 {
-                        for (std::size_t c = 0; c < N; ++c)
+                        for (std::size_t c = r; c < N; ++c)
                         {
                                 res[r, c] += wc[i] * v[r] * v[c];
                         }
                 }
         }
+        make_symmetric_from_upper_triangle(res);
         return res;
 }
 }

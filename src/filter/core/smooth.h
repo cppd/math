@@ -61,10 +61,11 @@ template <std::size_t N, typename T>
 
         const auto smooth_x = x + k * (smooth_x_next - predict_x_next);
         const auto smooth_p = p + k * (smooth_p_next - predict_p_next) * k.transposed();
+        const auto smooth_p_s = numerical::symmetrize(smooth_p);
 
-        check_x_p("Smooth", smooth_x, smooth_p);
+        check_x_p("Smooth", smooth_x, smooth_p_s);
 
-        return {smooth_x, smooth_p};
+        return {smooth_x, smooth_p_s};
 }
 }
 
