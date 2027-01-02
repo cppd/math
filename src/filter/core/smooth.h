@@ -48,21 +48,23 @@ void check_size(
 }
 
 template <std::size_t N, typename T>
-void smooth(
+[[nodiscard]] std::tuple<numerical::Vector<N, T>, numerical::Matrix<N, N, T>> smooth(
         const numerical::Matrix<N, N, T>& predict_f_next,
         const numerical::Vector<N, T>& predict_x_next,
         const numerical::Matrix<N, N, T>& predict_p_next,
-        const numerical::Vector<N, T>& x_next,
-        const numerical::Matrix<N, N, T>& p_next,
-        numerical::Vector<N, T>& x,
-        numerical::Matrix<N, N, T>& p)
+        const numerical::Vector<N, T>& smooth_x_next,
+        const numerical::Matrix<N, N, T>& smooth_p_next,
+        const numerical::Vector<N, T>& x,
+        const numerical::Matrix<N, N, T>& p)
 {
         const numerical::Matrix<N, N, T> k = p * predict_f_next.transposed() * predict_p_next.inversed();
 
-        x += k * (x_next - predict_x_next);
-        p += k * (p_next - predict_p_next) * k.transposed();
+        const auto smooth_x = x + k * (smooth_x_next - predict_x_next);
+        const auto smooth_p = p + k * (smooth_p_next - predict_p_next) * k.transposed();
 
-        check_x_p("Smooth", x, p);
+        check_x_p("Smooth", smooth_x, smooth_p);
+
+        return {smooth_x, smooth_p};
 }
 }
 
@@ -78,16 +80,24 @@ template <std::size_t N, typename T, template <typename... Ts> typename Containe
 
         impl::check_size(predict_f, predict_x, predict_p, x, p);
 
-        std::vector<numerical::Vector<N, T>> x_r{x.cbegin(), x.cend()};
-        std::vector<numerical::Matrix<N, N, T>> p_r{p.cbegin(), p.cend()};
+        if (x.empty())
+        {
+                return {{}, {}};
+        }
+
+        std::vector<numerical::Vector<N, T>> x_s(x.size());
+        std::vector<numerical::Matrix<N, N, T>> p_s(p.size());
+
+        x_s.back() = x.back();
+        p_s.back() = p.back();
 
         for (auto i = std::ssize(x) - 2; i >= 0; --i)
         {
-                impl::smooth(
-                        predict_f[i + 1], predict_x[i + 1], predict_p[i + 1], x_r[i + 1], p_r[i + 1], x_r[i], p_r[i]);
+                std::tie(x_s[i], p_s[i]) = impl::smooth(
+                        predict_f[i + 1], predict_x[i + 1], predict_p[i + 1], x_s[i + 1], p_s[i + 1], x[i], p[i]);
         }
 
-        return {std::move(x_r), std::move(p_r)};
+        return {std::move(x_s), std::move(p_s)};
 }
 
 template <std::size_t N, typename T, template <typename... Ts> typename Container>
@@ -112,13 +122,8 @@ template <std::size_t N, typename T, template <typename... Ts> typename Containe
 
         for (auto i = std::ssize(x) - 2; i >= 0; --i)
         {
-                const auto x_next = x_s;
-                const auto p_next = p_s;
-
-                x_s = x[i];
-                p_s = p[i];
-
-                impl::smooth(predict_f[i + 1], predict_x[i + 1], predict_p[i + 1], x_next, p_next, x_s, p_s);
+                std::tie(x_s, p_s) =
+                        impl::smooth(predict_f[i + 1], predict_x[i + 1], predict_p[i + 1], x_s, p_s, x[i], p[i]);
         }
 
         return {x_s, p_s};
